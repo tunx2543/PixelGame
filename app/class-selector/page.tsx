@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { ArrowLeft, RotateCw, Sparkles } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, RotateCw, Sparkles } from 'lucide-react'
 import { CharacterStatus } from '@/components/game/character-status'
 import { SpriteModelCanvas, type PreviewAction } from '@/components/game/sprite-model-canvas'
 import { calculateClassBaseStats } from '@/components/game/character-class-selector'
@@ -51,9 +51,14 @@ export default function ClassSelectorPage() {
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">เลือกเส้นทาง<span className="text-amber-300">แห่งตำนาน</span></h1>
             <p className="mt-1 text-xs text-violet-100/55 sm:text-sm">15 อาชีพ · ตัวละครและข้อมูลจากโลก Pixel Quest</p>
           </div>
-          <Link href="/" className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-white/75 transition hover:border-violet-300/40 hover:text-white">
-            <ArrowLeft className="size-3.5" aria-hidden /> กลับหน้าเกม
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/sprite-sheets" className="inline-flex items-center gap-2 rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100 transition hover:border-amber-300/50 hover:bg-amber-300/15">
+              <ArrowDownToLine className="size-3.5" aria-hidden /> ดาวน์โหลดสไปรต์ชีต
+            </Link>
+            <Link href="/" className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-white/75 transition hover:border-violet-300/40 hover:text-white">
+              <ArrowLeft className="size-3.5" aria-hidden /> กลับหน้าเกม
+            </Link>
+          </div>
         </header>
 
         <section aria-label="เลือกอาชีพตัวละคร" className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
