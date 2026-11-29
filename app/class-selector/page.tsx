@@ -34,6 +34,8 @@ export default function ClassSelectorPage() {
   const [level, setLevel] = useState(1)
   const [action, setAction] = useState<PreviewAction>('auto')
   const [direction, setDirection] = useState<ModelDir>('down')
+  const [artStyle, setArtStyle] = useState<'pixel' | 'concept'>('pixel')
+  const [spotlightView, setSpotlightView] = useState<'art' | 'animation'>('art')
   const role = useMemo(
     () => PIXEL_QUEST_CLASSES.find((item) => item.id === selectedClass) ?? PIXEL_QUEST_CLASSES[0],
     [selectedClass],
@@ -49,7 +51,7 @@ export default function ClassSelectorPage() {
           <div>
             <p className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.28em] text-violet-300"><Sparkles className="size-3.5" aria-hidden /> Pixel Quest · Hero Codex</p>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">เลือกเส้นทาง<span className="text-amber-300">แห่งตำนาน</span></h1>
-            <p className="mt-1 text-xs text-violet-100/55 sm:text-sm">15 อาชีพ · ตัวละครและข้อมูลจากโลก Pixel Quest</p>
+            <p className="mt-1 text-xs text-violet-100/55 sm:text-sm">15 อาชีพ · ภาพ Pixel art และโมเดล 2D เคลื่อนไหวจากโลก Pixel Quest</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/sprite-sheets" className="inline-flex items-center gap-2 rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100 transition hover:border-amber-300/50 hover:bg-amber-300/15">
@@ -61,10 +63,21 @@ export default function ClassSelectorPage() {
           </div>
         </header>
 
-        <section aria-label="เลือกอาชีพตัวละคร" className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-          {PIXEL_QUEST_CLASSES.map((item, index) => {
-            const selected = selectedClass === item.id
-            return (
+        <section aria-label="เลือกอาชีพตัวละคร">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-violet-200/70">Hero gallery · 15 classes</p>
+              <p className="mt-1 text-xs text-white/45">สลับดูงานพิกเซลอาร์ตกับภาพคอนเซปต์ต้นฉบับได้</p>
+            </div>
+            <div className="inline-flex rounded-lg border border-white/10 bg-[#17121e] p-1" role="group" aria-label="รูปแบบภาพตัวละคร">
+              <button type="button" aria-pressed={artStyle === 'pixel'} onClick={() => setArtStyle('pixel')} className={`rounded-md px-3 py-1.5 text-[10px] font-black transition ${artStyle === 'pixel' ? 'bg-amber-300 text-[#211506]' : 'text-white/55 hover:text-white'}`}>Pixel art</button>
+              <button type="button" aria-pressed={artStyle === 'concept'} onClick={() => setArtStyle('concept')} className={`rounded-md px-3 py-1.5 text-[10px] font-black transition ${artStyle === 'concept' ? 'bg-violet-300 text-[#211506]' : 'text-white/55 hover:text-white'}`}>Concept art</button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+            {PIXEL_QUEST_CLASSES.map((item, index) => {
+              const selected = selectedClass === item.id
+              return (
               <button
                 key={item.id}
                 type="button"
@@ -72,9 +85,9 @@ export default function ClassSelectorPage() {
                 aria-pressed={selected}
                 className={`group relative isolate min-w-0 overflow-hidden rounded-xl border text-left transition duration-200 hover:-translate-y-1 hover:shadow-[0_12px_34px_rgba(0,0,0,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${selected ? 'border-amber-300/90 shadow-[0_0_24px_rgba(251,191,36,0.2)]' : 'border-white/10 hover:border-white/30'}`}
               >
-                <div className="relative aspect-[4/3] overflow-hidden bg-[#292130]">
-                  <img src={`/characters/${item.image}.png`} alt={`${item.name} — ${item.role}`} loading={index > 4 ? 'lazy' : 'eager'} className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.04]" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#120d19] via-[#120d19]/10 to-transparent" />
+                <div className="relative aspect-[4/5] overflow-hidden bg-[radial-gradient(ellipse_at_50%_48%,rgba(119,83,156,0.2),transparent_70%),linear-gradient(145deg,#292130,#17121e)]">
+                  <img src={artStyle === 'pixel' ? `/characters/pixel/${item.image}.png` : `/characters/${item.image}.png`} alt={`${item.name} — ${item.role}`} loading={index > 4 ? 'lazy' : 'eager'} className={`h-full w-full object-contain object-center p-1 transition duration-500 group-hover:scale-[1.04] ${artStyle === 'pixel' ? 'pixelated' : ''}`} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#120d19]/95 via-transparent to-transparent" />
                   <span className="absolute left-2.5 top-2.5 rounded-md border border-white/15 bg-black/45 px-2 py-1 font-mono text-[10px] font-bold text-white/80 backdrop-blur">{String(index + 1).padStart(2, '0')}</span>
                   {selected && <span className="absolute right-2.5 top-2.5 rounded-md bg-amber-300 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-[#211506]">Selected</span>}
                   <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
@@ -89,6 +102,7 @@ export default function ClassSelectorPage() {
               </button>
             )
           })}
+          </div>
         </section>
 
         <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.8fr)]">
@@ -102,18 +116,34 @@ export default function ClassSelectorPage() {
               </div>
             </div>
             <div className="grid gap-4 p-4 sm:grid-cols-[minmax(180px,0.8fr)_minmax(0,1fr)] sm:p-5">
-              <div className="relative flex min-h-[245px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_60%,rgba(131,84,177,0.18),transparent_68%),linear-gradient(145deg,#211a2b,#13111a)]">
+              <div className="relative flex min-h-[280px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_60%,rgba(131,84,177,0.18),transparent_68%),linear-gradient(145deg,#211a2b,#13111a)]">
                 <div className="absolute inset-x-8 bottom-8 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                <SpriteModelCanvas mode="job" id={selectedClass} action={action} dir={direction} size={190} label={`${role.name} ${DIRECTIONS[direction]} sprite`} />
-                <span className="absolute bottom-2 left-3 font-mono text-[9px] uppercase tracking-widest text-white/35">Animated pixel model</span>
+                {spotlightView === 'art' ? (
+                  <img
+                    src={`/characters/pixel/${role.image}.png`}
+                    alt={`ภาพ Pixel art เต็มตัวของ ${role.name}`}
+                    className="pixelated relative z-10 h-[260px] max-w-full object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.35)]"
+                  />
+                ) : (
+                  <SpriteModelCanvas mode="job" id={selectedClass} action={action} dir={direction} size={220} label={`${role.name} ${DIRECTIONS[direction]} sprite`} />
+                )}
+                <span className="absolute bottom-2 left-3 font-mono text-[9px] uppercase tracking-widest text-white/35">
+                  {spotlightView === 'art' ? 'Pixel art character' : 'Animated pixel model'}
+                </span>
               </div>
               <div className="flex flex-col justify-center">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">{role.role}</p>
                 <p className="mt-2 text-sm leading-relaxed text-white/75">{job?.description}</p>
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {(['auto', 'idle', 'walk', 'attack'] as PreviewAction[]).map((value) => <button key={value} type="button" onClick={() => setAction(value)} aria-pressed={action === value} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${action === value ? 'border-violet-300/50 bg-violet-400/20 text-violet-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>{value === 'auto' ? 'วนแอนิเมชัน' : value.toUpperCase()}</button>)}
-                  <button type="button" aria-label={`เปลี่ยนทิศทาง ปัจจุบัน ${DIRECTIONS[direction]}`} onClick={() => setDirection(MODEL_DIRS[(MODEL_DIRS.indexOf(direction) + 1) % MODEL_DIRS.length])} className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-white/65 hover:text-white"><RotateCw className="size-3" aria-hidden />{DIRECTIONS[direction]}</button>
+                <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="รูปแบบภาพตัวละครที่เลือก">
+                  <button type="button" onClick={() => setSpotlightView('art')} aria-pressed={spotlightView === 'art'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'art' ? 'border-amber-300/50 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Pixel art</button>
+                  <button type="button" onClick={() => setSpotlightView('animation')} aria-pressed={spotlightView === 'animation'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'animation' ? 'border-violet-300/50 bg-violet-400/20 text-violet-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Animation</button>
                 </div>
+                {spotlightView === 'animation' && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {(['auto', 'idle', 'walk', 'attack'] as PreviewAction[]).map((value) => <button key={value} type="button" onClick={() => setAction(value)} aria-pressed={action === value} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${action === value ? 'border-violet-300/50 bg-violet-400/20 text-violet-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>{value === 'auto' ? 'วนแอนิเมชัน' : value.toUpperCase()}</button>)}
+                    <button type="button" aria-label={`เปลี่ยนทิศทาง ปัจจุบัน ${DIRECTIONS[direction]}`} onClick={() => setDirection(MODEL_DIRS[(MODEL_DIRS.indexOf(direction) + 1) % MODEL_DIRS.length])} className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-white/65 hover:text-white"><RotateCw className="size-3" aria-hidden />{DIRECTIONS[direction]}</button>
+                  </div>
+                )}
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   {[['HP', stats.maxHp, '#fb7185'], ['MP', stats.maxMp, '#60a5fa'], ['ATK', stats.atk, '#fbbf24'], ['DEF', stats.def, '#4ade80']].map(([label, value, color]) => <div key={label} className="rounded-lg border border-white/8 bg-black/20 px-3 py-2"><p className="text-[9px] font-bold tracking-widest" style={{ color: String(color) }}>{label}</p><p className="mt-0.5 font-mono text-sm font-black tabular-nums">{value}</p></div>)}
                 </div>
