@@ -1897,7 +1897,10 @@ export function renderFastWorld(
           timeSec: t,
           drawBase: () => drawResolvedDrawable(ctx, remoteDrawable, remoteDx, remoteDy, remoteW, remoteH),
         })
-        if (remoteAttacking && !isRemoteGmEpic && !remoteDrawable.sheetId) {
+        const isRemotePixelHero = Boolean(
+          remoteDrawable.pixelHeroParams || remoteDrawable.canvas?.dataset?.pixelHero === '1',
+        )
+        if (remoteAttacking && !isRemoteGmEpic && !remoteDrawable.sheetId && !isRemotePixelHero) {
           drawWeaponOverlayFast(ctx, other.facing, remoteWeapon, atkProgress, remoteWeaponColor)
         }
         ctx.restore()
@@ -2166,7 +2169,10 @@ export function renderFastWorld(
         timeSec: t,
         drawBase: () => drawResolvedDrawable(ctx, riderDrawable, localDx, localDy, drawW, drawH),
       })
-      if ((attacking || (castingSkill && !isGmEpic)) && !isGmEpic && !riderDrawable.sheetId) {
+      const isLocalPixelHero = Boolean(
+        riderDrawable.pixelHeroParams || riderDrawable.canvas?.dataset?.pixelHero === '1',
+      )
+      if ((attacking || (castingSkill && !isGmEpic)) && !isGmEpic && !riderDrawable.sheetId && !isLocalPixelHero) {
         drawWeaponOverlayFast(ctx, game.facing, weaponType, attacking ? atkProgress : skillProgress, weaponDrawColor)
       }
       ctx.restore()

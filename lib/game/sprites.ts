@@ -13,17 +13,20 @@ import {
 import {
   drawMountLevelAndSkinFx,
   drawPetLevelAndStarFx,
-  renderHdHumanSprite,
   renderHdMountSprite,
   renderHdPetSprite,
 } from './hd-characters'
+import {
+  PIXEL_HERO_CANVAS_SIZE,
+  PIXEL_HERO_SCALE,
+  renderPixelHeroCanvas,
+  type FashionLoadoutInput,
+} from './pixel-hero-renderer'
 import { getMountVisualTier } from './mounts'
 import { getPetVisualTier } from './pet-follow'
 import { getCatalogMonsterAtlas, hasCatalogMonsterAtlas } from './catalog-sprites'
 import {
   drawSheetFrameSpec,
-  getHeroSheetFrame,
-  getHeroSheetFrameSpec,
   getMonsterSheetFrameSpec,
   getMountSheetFrameSpec,
   getNpcSheetFrameSpec,
@@ -31,7 +34,6 @@ import {
   MOUNT_FOOT_PAD_FRAC,
   PET_FOOT_PAD_FRAC,
   preloadPetSpriteSheet,
-  resolveHeroSheetSpec,
   type SheetFrameDrawSpec,
 } from './sprite-sheets'
 
@@ -226,6 +228,19 @@ function cached(key: string, make: () => HTMLCanvasElement) {
   return c
 }
 
+export interface PixelHeroRenderParams {
+  colors: HumanColors
+  dir: Dir
+  frame: number
+  weapon: WeaponType | null
+  weaponColor: string
+  attacking: boolean
+  actionOverride?: SpriteAction
+  attackFrameOverride?: number
+  fashion?: FashionLoadoutInput | null
+  timeSec?: number
+}
+
 export interface ResolvedDrawable {
   width: number
   height: number
@@ -234,6 +249,7 @@ export interface ResolvedDrawable {
   gmReady?: boolean
   canvas?: HTMLCanvasElement
   sheetSpec?: SheetFrameDrawSpec
+  pixelHeroParams?: PixelHeroRenderParams
 }
 
 export function canvasToResolvedDrawable(canvas: HTMLCanvasElement): ResolvedDrawable {
@@ -270,6 +286,14 @@ export function drawResolvedDrawable(
     return
   }
   if (drawable.canvas && drawable.canvas.width > 0 && drawable.canvas.height > 0) {
+    const isPixelHero = Boolean(drawable.pixelHeroParams || drawable.canvas.dataset?.pixelHero === '1')
+    if (isPixelHero) {
+      ctx.save()
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(drawable.canvas, dx, dy, dw, dh)
+      ctx.restore()
+      return
+    }
     ctx.drawImage(drawable.canvas, dx, dy, dw, dh)
   }
 }
@@ -301,6 +325,14 @@ export function drawResolvedPortrait(
     return
   }
   if (drawable.canvas && drawable.canvas.width > 0 && drawable.canvas.height > 0) {
+    const isPixelHero = Boolean(drawable.pixelHeroParams || drawable.canvas.dataset?.pixelHero === '1')
+    if (isPixelHero) {
+      ctx.save()
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(drawable.canvas, sxCrop, syCrop, swCrop, shCrop, dx, dy, dw, dh)
+      ctx.restore()
+      return
+    }
     ctx.drawImage(drawable.canvas, sxCrop, syCrop, swCrop, shCrop, dx, dy, dw, dh)
   }
 }
@@ -314,28 +346,39 @@ export function resolveHumanDrawable(
   attacking = false,
   actionOverride?: SpriteAction,
   attackFrameOverride?: number,
+  fashion?: FashionLoadoutInput | null,
+  timeSec = 0,
 ): ResolvedDrawable {
-  const requestedAction: SpriteAction = attacking ? 'attack' : actionOverride ?? (frame > 0 ? 'walk' : 'idle')
-  if (typeof document !== 'undefined' && colors.jobId && !colors.skeleton && !colors.goblinEars) {
-    const heroSpec = resolveHeroSheetSpec(colors.jobId)
-    if (heroSpec) {
-      const sheetFrameIdx =
-        requestedAction === 'attack' || requestedAction === 'skill'
-          ? (attackFrameOverride ?? frame)
-          : frame
-      const spec = getHeroSheetFrameSpec(colors.jobId, dir, requestedAction, sheetFrameIdx)
-      if (spec) return sheetSpecToResolvedDrawable(spec)
-      // Never fall back to the legacy procedural Chibi renderer for any of the 15 canonical player classes
+  const isPlayerHero = Boolean(colors.jobId && !colors.skeleton && !colors.goblinEars)
+  if (isPlayerHero) {
+    const pixelHeroParams: PixelHeroRenderParams = {
+      colors,
+      dir,
+      frame,
+      weapon,
+      weaponColor,
+      attacking,
+      actionOverride,
+      attackFrameOverride,
+      fashion,
+      timeSec,
+    }
+    if (typeof document !== 'undefined') {
+      const canvas = renderPixelHeroCanvas(pixelHeroParams)
       return {
-        width: heroSpec.frameWidth,
-        height: heroSpec.frameHeight,
-        hdScale: heroSpec.hdScale,
-        sheetId: heroSpec.id,
+        ...canvasToResolvedDrawable(canvas),
+        pixelHeroParams,
       }
+    }
+    return {
+      width: PIXEL_HERO_CANVAS_SIZE,
+      height: PIXEL_HERO_CANVAS_SIZE,
+      hdScale: PIXEL_HERO_SCALE,
+      pixelHeroParams,
     }
   }
   return canvasToResolvedDrawable(
-    humanSprite(colors, dir, frame, weapon, weaponColor, attacking, actionOverride, attackFrameOverride),
+    humanSprite(colors, dir, frame, weapon, weaponColor, attacking, actionOverride, attackFrameOverride, fashion, timeSec),
   )
 }
 
@@ -999,25 +1042,24 @@ export function humanSprite(
   attacking = false,
   actionOverride?: SpriteAction,
   attackFrameOverride?: number,
+  fashion?: FashionLoadoutInput | null,
+  timeSec = 0,
 ) {
   const requestedAction: SpriteAction = attacking ? 'attack' : actionOverride ?? (frame > 0 ? 'walk' : 'idle')
 
   if (typeof document !== 'undefined' && colors.jobId && !colors.skeleton && !colors.goblinEars) {
-    const heroSpec = resolveHeroSheetSpec(colors.jobId)
-    if (heroSpec) {
-      const sheetFrameIdx =
-        requestedAction === 'attack' || requestedAction === 'skill'
-          ? (attackFrameOverride ?? frame)
-          : frame
-      const sheetCanvas = getHeroSheetFrame(colors.jobId, dir, requestedAction, sheetFrameIdx)
-      if (sheetCanvas) return sheetCanvas
-      const pendingCanvas = document.createElement('canvas')
-      pendingCanvas.width = heroSpec.frameWidth
-      pendingCanvas.height = heroSpec.frameHeight
-      pendingCanvas.dataset.hdScale = String(heroSpec.hdScale)
-      pendingCanvas.dataset.sheetId = heroSpec.id
-      return pendingCanvas
-    }
+    return renderPixelHeroCanvas({
+      colors,
+      dir,
+      frame,
+      weapon,
+      weaponColor,
+      attacking,
+      actionOverride,
+      attackFrameOverride,
+      fashion,
+      timeSec,
+    })
   }
 
   const action: 'idle' | 'walk' | 'attack' =
@@ -1040,11 +1082,8 @@ export function humanSprite(
         ? -1
         : Math.abs(frame) % 4
 
-  const key = `hd_ha48|${JSON.stringify(colors)}|${dir}|${requestedAction}|${f}|${weapon ?? 'none'}|${weaponColor}`
+  const key = `npc_ha48|${JSON.stringify(colors)}|${dir}|${requestedAction}|${f}|${weapon ?? 'none'}|${weaponColor}`
   return cached(key, () => {
-    if (typeof document !== 'undefined') {
-      return renderHdHumanSprite(colors, dir, f, weapon, weaponColor, attacking, requestedAction, attackFrameOverride)
-    }
     const W = 42
     const H = 48
     const s = new PixelSurface(W, H)

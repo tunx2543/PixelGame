@@ -4,13 +4,10 @@ import type { FashionSlot, PremiumState } from './premium/types'
 import {
   HERO_ANIMATION_DEFS,
   drawSheetFrameSpec,
-  getHeroSheetFrameSpec,
   notifySpriteSheetLoad,
-  preloadHeroLayerSheets,
-  preloadHeroSheet,
-  resolveHeroSheetSpec,
   withHeroAssetRevision,
 } from './sprite-sheets'
+import { renderPixelHeroCanvas } from './pixel-hero-renderer'
 import type { Dir, ResolvedDrawable, SpriteAction } from './sprites'
 
 export type FashionLoadout = Partial<Record<FashionSlot, string | null>>
@@ -78,7 +75,7 @@ export function hasWearableFashionLoadout(loadout: FashionLoadout | null | undef
   for (const slot of WEARABLE_FASHION_SLOTS) {
     if (loadout[slot]) return true
   }
-  return false
+  return Boolean(loadout.weaponSkin)
 }
 
 export function preloadFashionLayers(loadout: FashionLoadout | null | undefined): void {
@@ -95,7 +92,6 @@ function sanitizeResolvedWingId(candidate: string | null | undefined): string | 
   if (!candidate) return null
   const def = getFashionItemDef(candidate)
   if (!def || def.slot !== 'wings') return null
-  if (!def.wingAnimSheetAsset && !def.wingSpriteAsset) return null
   return def.id
 }
 
@@ -104,7 +100,6 @@ function sanitizeWearableFashionId(slot: FashionSlot, candidate: string | null |
   const def = getFashionItemDef(candidate)
   if (!def || def.slot !== slot) return null
   if (slot === 'wings') return sanitizeResolvedWingId(candidate)
-  if (!def.layerSheetAsset) return null
   return def.id
 }
 
@@ -361,6 +356,9 @@ export function getFashionRenderSignature(
       parts.push(`${slot}:${itemId}@${ready}`)
     }
   }
+  if (loadout.weaponSkin) {
+    parts.push(`weaponSkin:${loadout.weaponSkin}`)
+  }
   return parts.join('|')
 }
 
@@ -614,61 +612,35 @@ export function drawHeroDrawableWithFashion(opts: {
   timeSec?: number
   drawBase: () => void
 }): void {
-  const { ctx, jobId, drawable, loadout, dir, action, frame, dx, dy, dw, dh, alpha = 1, timeSec, drawBase } = opts
+  const { ctx, drawable, loadout, dir, action, frame, dx, dy, dw, dh, alpha = 1, timeSec, drawBase } = opts
+
+  // Primary path: Bespoke 2D MMORPG Pixel Hero Renderer (supports all 10 fashion slots cleanly in crisp pixel art)
+  if (drawable.pixelHeroParams) {
+    const activeFashion = loadout ?? drawable.pixelHeroParams.fashion ?? null
+    const hasFashion = hasWearableFashionLoadout(activeFashion)
+    if (typeof document !== 'undefined' && (hasFashion || drawable.pixelHeroParams.fashion)) {
+      const styledCanvas = renderPixelHeroCanvas({
+        ...drawable.pixelHeroParams,
+        fashion: activeFashion,
+        timeSec: timeSec ?? drawable.pixelHeroParams.timeSec,
+      })
+      ctx.save()
+      if (alpha < 1) ctx.globalAlpha *= alpha
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(styledCanvas, dx, dy, dw, dh)
+      ctx.restore()
+      return
+    }
+    ctx.save()
+    if (alpha < 1) ctx.globalAlpha *= alpha
+    ctx.imageSmoothingEnabled = false
+    drawBase()
+    ctx.restore()
+    return
+  }
+
   if (loadout) {
     preloadFashionLayers(loadout)
-  }
-
-  // If this is a canonical player class whose HD sprite sheet is still loading, wait cleanly instead of drawing orphaned fashion layers
-  if (jobId && resolveHeroSheetSpec(jobId) && !drawable.sheetSpec && !drawable.canvas) {
-    preloadHeroSheet(jobId)
-    return
-  }
-
-  const isCanonicalHeroSheet = Boolean(jobId && resolveHeroSheetSpec(jobId))
-  if (isCanonicalHeroSheet) {
-    // Canonical 15 classes use the 3D-inspired Premium Stylized Fantasy HD sheets:
-    // keep their custom armor, hair, headgear, and weapons intact while still rendering wings & aura FX.
-    const wingsAndAuraOnly: FashionLoadout | null = loadout
-      ? { aura: loadout.aura ?? null, wings: loadout.wings ?? null }
-      : null
-
-    if (wingsAndAuraOnly && (wingsAndAuraOnly.aura || wingsAndAuraOnly.wings)) {
-      drawCharacterFashionLayers({
-        ctx,
-        loadout: wingsAndAuraOnly,
-        phase: 'behind',
-        dir,
-        action,
-        frame,
-        dx,
-        dy,
-        dw,
-        dh,
-        alpha,
-        timeSec,
-      })
-    }
-
-    drawBase()
-
-    if (wingsAndAuraOnly && wingsAndAuraOnly.wings) {
-      drawCharacterFashionLayers({
-        ctx,
-        loadout: wingsAndAuraOnly,
-        phase: 'overBack',
-        dir,
-        action,
-        frame,
-        dx,
-        dy,
-        dw,
-        dh,
-        alpha,
-        timeSec,
-      })
-    }
-    return
   }
 
   drawCharacterFashionLayers({
@@ -686,74 +658,8 @@ export function drawHeroDrawableWithFashion(opts: {
     timeSec,
   })
 
-  const costumeId = sanitizeWearableFashionId('costume', loadout?.costume)
-  const hairId = sanitizeWearableFashionId('hair', loadout?.hair)
-  const replaceArmor = Boolean(costumeId && isFashionImageReady(costumeId))
-  const replaceHair = Boolean(hairId && isFashionImageReady(hairId))
-
-  if (jobId && drawable.sheetId && (replaceArmor || replaceHair)) {
-    preloadHeroLayerSheets(jobId)
-    const actionKey: SpriteAction = action ?? (frame > 0 ? 'walk' : 'idle')
-    const bodySpec = getHeroSheetFrameSpec(jobId, dir, actionKey, frame, 'body')
-    const armorSpec = replaceArmor ? null : getHeroSheetFrameSpec(jobId, dir, actionKey, frame, 'armor')
-    const hairSpec = replaceHair ? null : getHeroSheetFrameSpec(jobId, dir, actionKey, frame, 'hair')
-    const weaponSpec = getHeroSheetFrameSpec(jobId, dir, actionKey, frame, 'weapon')
-
-    const modularReady =
-      Boolean(bodySpec) &&
-      Boolean(weaponSpec) &&
-      (replaceArmor || Boolean(armorSpec)) &&
-      (replaceHair || Boolean(hairSpec))
-
-    if (modularReady && bodySpec && weaponSpec) {
-      if (dir === 'up') {
-        drawSheetFrameSpec(ctx, weaponSpec, dx, dy, dw, dh)
-      }
-      drawSheetFrameSpec(ctx, bodySpec, dx, dy, dw, dh)
-
-      if (replaceArmor && costumeId) {
-        drawSynchronizedLayerSlot({ ctx, slot: 'pants', itemId: loadout?.pants, dir, action, frame, dx, dy, dw, dh, alpha })
-        drawSynchronizedLayerSlot({ ctx, slot: 'shoes', itemId: loadout?.shoes, dir, action, frame, dx, dy, dw, dh, alpha })
-        drawSynchronizedLayerSlot({ ctx, slot: 'costume', itemId: costumeId, dir, action, frame, dx, dy, dw, dh, alpha })
-      } else if (armorSpec) {
-        drawSheetFrameSpec(ctx, armorSpec, dx, dy, dw, dh)
-        drawSynchronizedLayerSlot({ ctx, slot: 'pants', itemId: loadout?.pants, dir, action, frame, dx, dy, dw, dh, alpha })
-        drawSynchronizedLayerSlot({ ctx, slot: 'shoes', itemId: loadout?.shoes, dir, action, frame, dx, dy, dw, dh, alpha })
-      }
-
-      if (replaceHair && hairId) {
-        drawSynchronizedLayerSlot({ ctx, slot: 'hair', itemId: hairId, dir, action, frame, dx, dy, dw, dh, alpha })
-      } else if (hairSpec) {
-        drawSheetFrameSpec(ctx, hairSpec, dx, dy, dw, dh)
-      }
-
-      drawSynchronizedLayerSlot({ ctx, slot: 'hat', itemId: loadout?.hat, dir, action, frame, dx, dy, dw, dh, alpha })
-      drawSynchronizedLayerSlot({ ctx, slot: 'accessory', itemId: loadout?.accessory, dir, action, frame, dx, dy, dw, dh, alpha })
-
-      if (dir !== 'up') {
-        drawSheetFrameSpec(ctx, weaponSpec, dx, dy, dw, dh)
-      }
-
-      drawCharacterFashionLayers({
-        ctx,
-        loadout,
-        phase: 'overBack',
-        dir,
-        action,
-        frame,
-        dx,
-        dy,
-        dw,
-        dh,
-        alpha,
-        timeSec,
-      })
-      return
-    }
-  }
-
-  // Default: base composite sheet + overBody accessories/hats/pants/shoes + overBack
   drawBase()
+
   if (loadout) {
     drawCharacterFashionLayers({
       ctx,

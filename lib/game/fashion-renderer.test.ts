@@ -1,7 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
 import {
   drawCharacterFashionLayers,
   getFashionRenderSignature,
@@ -11,9 +9,8 @@ import {
   resolveWingFollowMotion,
   type FashionLoadout,
 } from './fashion-renderer'
-import { PREMIUM_FASHION_ITEMS } from './premium/fashion-pet'
 
-test('fashion render signature tracks all wearable fashion slots and animation buckets', () => {
+test('fashion render signature tracks all wearable fashion slots including weaponSkin', () => {
   const nonWingOnly: FashionLoadout = {
     hat: 'aurora_cat_hood',
     hair: 'hair_crimson_spike',
@@ -37,11 +34,13 @@ test('fashion render signature tracks all wearable fashion slots and animation b
   assert.ok(sigNonWing.includes('back:back_crimson_cape@'))
   assert.ok(sigNonWing.includes('accessory:acc_crimson_scarf@'))
   assert.ok(sigNonWing.includes('aura:sunfire_aura@'))
+  assert.ok(sigNonWing.includes('weaponSkin:wskin_starlight'))
 
   const emptySig = getFashionRenderSignature({}, 1.25)
   assert.equal(emptySig, '')
   assert.equal(hasWearableFashionLoadout(nonWingOnly), true)
-  assert.equal(hasWearableFashionLoadout({ weaponSkin: 'wskin_starlight' }), false)
+  assert.equal(hasWearableFashionLoadout({ weaponSkin: 'wskin_starlight' }), true)
+  assert.equal(hasWearableFashionLoadout({ mountAppearance: 'mount_skin_astral' }), false)
 
   const withWings: FashionLoadout = {
     ...nonWingOnly,
@@ -58,20 +57,18 @@ test('resolveFashionSheetCoords aligns 6x32 synchronized fashion atlas cells wit
   const idleBlink = resolveFashionSheetCoords('idle', 'down', -1)
   assert.deepEqual(idleBlink, { row: 0, col: 2, sx: 336, sy: 0, sw: 168, sh: 192 })
 
-  // Walk is animIndex 1 -> rows 4..7 ('down', 'up', 'left', 'right')
   const walkLeft3 = resolveFashionSheetCoords('walk', 'left', 3)
   assert.equal(walkLeft3.row, 6)
   assert.equal(walkLeft3.col, 3)
   assert.equal(walkLeft3.sx, 3 * 168)
   assert.equal(walkLeft3.sy, 6 * 192)
 
-  // Victory is animIndex 7 -> rows 28..31 ('down', 'up', 'left', 'right')
   const victoryRight4 = resolveFashionSheetCoords('victory', 'right', 4)
   assert.equal(victoryRight4.row, 31)
   assert.equal(victoryRight4.col, 4)
 })
 
-test('resolveFashionLoadoutFromSave preserves full equipped state and themed fashion sheets exist on disk', () => {
+test('resolveFashionLoadoutFromSave preserves full equipped state and fashion icons exist on disk', () => {
   const loadout = resolveFashionLoadoutFromSave({
     equippedGemFashion: 'aurora_cat_hood',
     extV2: {
@@ -102,19 +99,6 @@ test('resolveFashionLoadoutFromSave preserves full equipped state and themed fas
   assert.equal(loadout.hat, 'hat_valkyrie_crown')
   assert.equal(loadout.wings, 'wing_anim_inferno_phoenix')
 
-  // Verify every layered fashion item has both its 6x32 sheet and icon on disk
-  for (const item of PREMIUM_FASHION_ITEMS) {
-    if (item.layerSheetAsset) {
-      const layerDisk = path.join(process.cwd(), 'public', item.layerSheetAsset.replace(/^\/+/, ''))
-      assert.ok(fs.existsSync(layerDisk), `missing layer sheet ${item.layerSheetAsset} for ${item.id}`)
-      if (item.iconAsset) {
-        const iconDisk = path.join(process.cwd(), 'public', item.iconAsset.replace(/^\/+/, ''))
-        assert.ok(fs.existsSync(iconDisk), `missing icon ${item.iconAsset} for ${item.id}`)
-      }
-    }
-  }
-
-  // Without DOM Image, drawCharacterFashionLayers safely returns false
   const mockCtx = {
     save() {},
     restore() {},

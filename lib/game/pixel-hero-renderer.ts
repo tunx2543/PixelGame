@@ -5,24 +5,38 @@ import type { Dir, HumanColors, SpriteAction } from './sprites'
 
 export type FashionLoadoutInput = Partial<Record<FashionSlot, string | null>>
 
-export const PIXEL_HERO_GRID_SIZE = 48
+export const PIXEL_HERO_GRID_SIZE = 72
 export const PIXEL_HERO_SCALE = 2
-export const PIXEL_HERO_CANVAS_SIZE = PIXEL_HERO_GRID_SIZE * PIXEL_HERO_SCALE // 96x96 (hdScale=2)
+export const PIXEL_HERO_CANVAS_SIZE = PIXEL_HERO_GRID_SIZE * PIXEL_HERO_SCALE // 144x144 (hdScale=2)
 
 /**
- * Batch 1 bespoke 2D MMORPG pixel-art classes (5/15).
- * Remaining 10 classes use the new 2D MMORPG proportional pixel base rig
- * (all legacy tall blocky models are completely removed).
+ * All 15 canonical MMORPG classes implemented with high-detail 72x72 pixel art,
+ * 4-tone shading, internal seam ink, bespoke weapons/outfits, 4-dir animations,
+ * combat/skill VFX, and 10-slot wearable fashion support.
  */
-export const BATCH1_BESPOKE_HERO_IDS = new Set<string>([
+export const BESPOKE_HERO_IDS = new Set<string>([
   'novice',
   'swordsman',
   'mage',
   'archer',
   'cleric',
+  'merchant',
+  'thief',
+  'kensei',
+  'iron_fist',
+  'wicked_necromancer',
+  'the_king',
+  'sinister',
+  'templar',
+  'nekobaku',
+  'mamushi',
 ])
 
-const INK = '#181124'
+// Keep alias exported so any gallery badge consumers compile cleanly
+export const BATCH1_BESPOKE_HERO_IDS = BESPOKE_HERO_IDS
+
+const INK = '#160f20'
+const SEAM = '#271a38'
 
 function parseHexRgb(hex: string): [number, number, number] {
   const clean = hex.startsWith('#') ? hex.slice(1) : hex
@@ -88,6 +102,37 @@ export class PixelGrid {
     }
   }
 
+  /** Shaded plate rectangle with upper-left highlight and lower-right shadow */
+  plate(x: number, y: number, w: number, h: number, base: string, hi?: string, dark?: string): void {
+    const hCol = hi ?? shadePx(base, 0.25)
+    const dCol = dark ?? shadePx(base, -0.28)
+    this.rect(x, y, w, h, base)
+    if (w >= 2 && h >= 2) {
+      this.rect(x, y, w - 1, 1, hCol)
+      this.rect(x, y, 1, h - 1, hCol)
+      this.rect(x + 1, y + h - 1, w - 1, 1, dCol)
+      this.rect(x + w - 1, y + 1, 1, h - 1, dCol)
+    }
+  }
+
+  oval(cx: number, cy: number, rx: number, ry: number, color: string): void {
+    const x0 = Math.round(cx - rx)
+    const x1 = Math.round(cx + rx)
+    const y0 = Math.round(cy - ry)
+    const y1 = Math.round(cy + ry)
+    const irx = Math.max(0.5, rx)
+    const iry = Math.max(0.5, ry)
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const nx = (x - cx) / irx
+        const ny = (y - cy) / iry
+        if (nx * nx + ny * ny <= 1.04) {
+          this.px(x, y, color)
+        }
+      }
+    }
+  }
+
   line(x0: number, y0: number, x1: number, y1: number, color: string, thick = 1): void {
     let ix0 = Math.round(x0)
     let iy0 = Math.round(y0)
@@ -104,6 +149,10 @@ export class PixelGrid {
         if (dx >= dy) this.px(ix0, iy0 + 1, color)
         else this.px(ix0 + 1, iy0, color)
       }
+      if (thick >= 3) {
+        if (dx >= dy) this.px(ix0, iy0 - 1, color)
+        else this.px(ix0 - 1, iy0, color)
+      }
       if (ix0 === ix1 && iy0 === iy1) break
       const e2 = 2 * err
       if (e2 > -dy) {
@@ -117,15 +166,24 @@ export class PixelGrid {
     }
   }
 
-  rows(ox: number, oy: number, art: string[], palette: Record<string, string>): void {
-    for (let y = 0; y < art.length; y++) {
-      const row = art[y]
-      for (let x = 0; x < row.length; x++) {
-        const ch = row[x]
-        if (ch === '.' || ch === ' ') continue
-        const col = palette[ch]
-        if (col) this.px(ox + x, oy + y, col)
-      }
+  arcRing(cx: number, cy: number, rx: number, ry: number, c1: string, c2?: string): void {
+    const steps = Math.max(24, Math.round((rx + ry) * 3))
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2
+      const x = Math.round(cx + Math.cos(a) * rx)
+      const y = Math.round(cy + Math.sin(a) * ry)
+      this.px(x, y, c2 && i % 3 === 0 ? c2 : c1)
+    }
+  }
+
+  sparkle4(cx: number, cy: number, radius: number, coreCol: string, outerCol: string): void {
+    this.px(cx, cy, coreCol)
+    for (let r = 1; r <= radius; r++) {
+      const col = r === 1 ? coreCol : outerCol
+      this.px(cx - r, cy, col)
+      this.px(cx + r, cy, col)
+      this.px(cx, cy - r, col)
+      this.px(cx, cy + r, col)
     }
   }
 
@@ -156,28 +214,19 @@ export interface HeroPoseFrame {
   blink: boolean
   bobY: number
   leanX: number
-  /** Left / Back leg offset X & lift */
   legAX: number
   legALift: number
-  /** Right / Front leg offset X & lift */
   legBX: number
   legBLift: number
-  /** Arm swing */
   armASwing: number
   armBSwing: number
-  /** Cape / hair / ribbon flow */
   sway: number
-  /** Weapon angle (radians) */
   weaponAngle: number
-  /** Extra hand lift for cast/victory/attack */
   handLiftY: number
   handPushX: number
-  /** Bow draw state (0 idle, 1 draw, 2 release) */
   bowPull: number
-  /** Attack slash / skill flash active */
   showSlash: boolean
   slashPhase: number
-  /** Collapsed body offset for death */
   deathStage: number
 }
 
@@ -210,12 +259,12 @@ export function resolveHeroPoseFrame(
   if (normalized === 'walk') {
     const f = safeF % 6
     const seq = [
-      { bob: 0, lean: 0, aX: -2, aL: 0, bX: 2, bL: 1, armA: 2, armB: -2, sway: -1 },
-      { bob: -1, lean: 0, aX: -1, aL: 2, bX: 1, bL: 0, armA: 1, armB: -1, sway: -2 },
-      { bob: 0, lean: 0, aX: 1, aL: 1, bX: -1, bL: 0, armA: -1, armB: 1, sway: -1 },
-      { bob: 0, lean: 0, aX: 2, aL: 0, bX: -2, bL: 1, armA: -2, armB: 2, sway: 0 },
-      { bob: -1, lean: 0, aX: 1, aL: 0, bX: -1, bL: 2, armA: -1, armB: 1, sway: -2 },
-      { bob: 0, lean: 0, aX: -1, aL: 1, bX: 1, bL: 0, armA: 1, armB: -1, sway: -1 },
+      { bob: 0, lean: 1, aX: -4, aL: 0, bX: 4, bL: 2, armA: 4, armB: -4, sway: -2 },
+      { bob: -2, lean: 1, aX: -2, aL: 3, bX: 2, bL: 0, armA: 2, armB: -2, sway: -3 },
+      { bob: 0, lean: 1, aX: 3, aL: 1, bX: -3, bL: 0, armA: -3, armB: 3, sway: -2 },
+      { bob: 0, lean: 1, aX: 4, aL: 0, bX: -4, bL: 2, armA: -4, armB: 4, sway: -1 },
+      { bob: -2, lean: 1, aX: 2, aL: 0, bX: -2, bL: 3, armA: -2, armB: 2, sway: -3 },
+      { bob: 0, lean: 1, aX: -3, aL: 1, bX: 3, bL: 0, armA: 3, armB: -3, sway: -2 },
     ][f]
     return {
       action: 'walk',
@@ -230,7 +279,7 @@ export function resolveHeroPoseFrame(
       armASwing: seq.armA,
       armBSwing: seq.armB,
       sway: seq.sway,
-      weaponAngle: weapon === 'staff' ? -1.25 + seq.armB * 0.08 : weapon === 'bow' ? 0.05 : -0.5 + seq.armB * 0.14,
+      weaponAngle: weapon === 'staff' ? -1.18 + seq.armB * 0.06 : weapon === 'bow' ? 0.05 : 0.42 + seq.armB * 0.1,
       handLiftY: 0,
       handPushX: 0,
       bowPull: 0,
@@ -243,12 +292,12 @@ export function resolveHeroPoseFrame(
   if (normalized === 'run') {
     const f = safeF % 6
     const seq = [
-      { bob: -1, lean: 1, aX: -3, aL: 1, bX: 3, bL: 1, armA: 3, armB: -3, sway: -3 },
-      { bob: -2, lean: 1, aX: -1, aL: 3, bX: 2, bL: 0, armA: 2, armB: -2, sway: -4 },
-      { bob: 0, lean: 1, aX: 2, aL: 1, bX: -2, bL: 1, armA: -2, armB: 2, sway: -3 },
-      { bob: -1, lean: 1, aX: 3, aL: 1, bX: -3, bL: 1, armA: -3, armB: 3, sway: -4 },
-      { bob: -2, lean: 1, aX: 2, aL: 0, bX: -1, bL: 3, armA: -2, armB: 2, sway: -3 },
-      { bob: 0, lean: 1, aX: -2, aL: 1, bX: 2, bL: 1, armA: 2, armB: -2, sway: -3 },
+      { bob: -1, lean: 3, aX: -6, aL: 2, bX: 6, bL: 1, armA: 5, armB: -5, sway: -4 },
+      { bob: -3, lean: 3, aX: -2, aL: 4, bX: 3, bL: 0, armA: 3, armB: -3, sway: -5 },
+      { bob: 0, lean: 3, aX: 3, aL: 1, bX: -3, bL: 1, armA: -3, armB: 3, sway: -4 },
+      { bob: -1, lean: 3, aX: 6, aL: 1, bX: -6, bL: 2, armA: -5, armB: 5, sway: -5 },
+      { bob: -3, lean: 3, aX: 3, aL: 0, bX: -2, bL: 4, armA: -3, armB: 3, sway: -4 },
+      { bob: 0, lean: 3, aX: -3, aL: 1, bX: 3, bL: 1, armA: 3, armB: -3, sway: -4 },
     ][f]
     return {
       action: 'run',
@@ -263,7 +312,7 @@ export function resolveHeroPoseFrame(
       armASwing: seq.armA,
       armBSwing: seq.armB,
       sway: seq.sway,
-      weaponAngle: weapon === 'staff' ? -1.4 : weapon === 'bow' ? -0.1 : -0.8 + seq.armB * 0.12,
+      weaponAngle: weapon === 'staff' ? -1.38 : weapon === 'bow' ? -0.05 : -0.55 + seq.armB * 0.09,
       handLiftY: -1,
       handPushX: 0,
       bowPull: 0,
@@ -276,11 +325,11 @@ export function resolveHeroPoseFrame(
   if (normalized === 'attack') {
     const f = Math.abs(attackFrameOverride ?? safeF) % 5
     const seq = [
-      { bob: 1, lean: -1, aX: -2, aL: 0, bX: 2, bL: 0, sway: -1, wA: -2.0, lift: -4, push: -2, pull: 1, slash: false },
-      { bob: -1, lean: 2, aX: -3, aL: 0, bX: 3, bL: 1, sway: -3, wA: -0.3, lift: -2, push: 3, pull: 1, slash: true },
-      { bob: 0, lean: 2, aX: -3, aL: 0, bX: 4, bL: 0, sway: -4, wA: 0.55, lift: 0, push: 4, pull: 2, slash: true },
-      { bob: 0, lean: 1, aX: -2, aL: 0, bX: 2, bL: 0, sway: -2, wA: 0.9, lift: 1, push: 2, pull: 0, slash: true },
-      { bob: 0, lean: 0, aX: -1, aL: 0, bX: 1, bL: 0, sway: -1, wA: -0.4, lift: 0, push: 0, pull: 0, slash: false },
+      { bob: 1, lean: -2, aX: -3, aL: 0, bX: 3, bL: 0, sway: 2, wA: -2.15, lift: -7, push: -3, pull: 1, slash: false },
+      { bob: -1, lean: 3, aX: -5, aL: 0, bX: 6, bL: 1, sway: -4, wA: -0.22, lift: -3, push: 6, pull: 1, slash: true },
+      { bob: 0, lean: 4, aX: -6, aL: 0, bX: 6, bL: 0, sway: -5, wA: 0.58, lift: 0, push: 7, pull: 2, slash: true },
+      { bob: 0, lean: 2, aX: -3, aL: 0, bX: 3, bL: 0, sway: -3, wA: 0.85, lift: 2, push: 3, pull: 0, slash: true },
+      { bob: 0, lean: 0, aX: -1, aL: 0, bX: 1, bL: 0, sway: -1, wA: 0.25, lift: 0, push: 0, pull: 0, slash: false },
     ][f]
     return {
       action: 'attack',
@@ -292,10 +341,10 @@ export function resolveHeroPoseFrame(
       legALift: seq.aL,
       legBX: seq.bX,
       legBLift: seq.bL,
-      armASwing: f === 0 ? -2 : 2,
-      armBSwing: f === 0 ? -3 : 3,
+      armASwing: f === 0 ? -4 : 3,
+      armBSwing: f === 0 ? -5 : 5,
       sway: seq.sway,
-      weaponAngle: weapon === 'staff' ? (f === 0 ? -1.8 : f <= 2 ? -0.45 : -1.0) : weapon === 'bow' ? 0 : seq.wA,
+      weaponAngle: weapon === 'staff' ? (f === 0 ? -1.9 : f <= 2 ? -0.35 : -1.1) : weapon === 'bow' ? 0 : seq.wA,
       handLiftY: seq.lift,
       handPushX: seq.push,
       bowPull: weapon === 'bow' ? seq.pull : 0,
@@ -308,12 +357,12 @@ export function resolveHeroPoseFrame(
   if (normalized === 'skill') {
     const f = Math.abs(attackFrameOverride ?? safeF) % 6
     const seq = [
-      { bob: 1, lean: -1, sway: -1, wA: -1.6, lift: -3, push: -1, slash: false },
-      { bob: -2, lean: 0, sway: -3, wA: -1.85, lift: -6, push: 1, slash: false },
-      { bob: -3, lean: 1, sway: -4, wA: -1.45, lift: -7, push: 2, slash: true },
-      { bob: -1, lean: 2, sway: -4, wA: 0.2, lift: -2, push: 4, slash: true },
-      { bob: 0, lean: 1, sway: -2, wA: 0.45, lift: 0, push: 2, slash: true },
-      { bob: 0, lean: 0, sway: -1, wA: -0.7, lift: 0, push: 0, slash: false },
+      { bob: 1, lean: -1, sway: -2, wA: -1.65, lift: -5, push: -1, slash: false },
+      { bob: -2, lean: 0, sway: -4, wA: -1.95, lift: -9, push: 1, slash: true },
+      { bob: -4, lean: 1, sway: -5, wA: -1.55, lift: -10, push: 3, slash: true },
+      { bob: -2, lean: 2, sway: -5, wA: 0.15, lift: -3, push: 6, slash: true },
+      { bob: 0, lean: 1, sway: -3, wA: 0.45, lift: 0, push: 4, slash: true },
+      { bob: 0, lean: 0, sway: -1, wA: -0.75, lift: 0, push: 0, slash: false },
     ][f]
     return {
       action: 'skill',
@@ -321,14 +370,14 @@ export function resolveHeroPoseFrame(
       blink: false,
       bobY: seq.bob,
       leanX: seq.lean,
-      legAX: -2,
-      legALift: f === 2 ? 2 : 0,
-      legBX: 2,
-      legBLift: f === 2 ? 1 : 0,
-      armASwing: -2,
-      armBSwing: 2,
+      legAX: -3,
+      legALift: f === 2 ? 3 : 0,
+      legBX: 3,
+      legBLift: f === 2 ? 2 : 0,
+      armASwing: -4,
+      armBSwing: 4,
       sway: seq.sway,
-      weaponAngle: weapon === 'bow' ? 0 : seq.wA,
+      weaponAngle: weapon === 'bow' ? -0.08 : seq.wA,
       handLiftY: seq.lift,
       handPushX: seq.push,
       bowPull: weapon === 'bow' ? (f <= 2 ? 1 : 2) : 0,
@@ -344,18 +393,18 @@ export function resolveHeroPoseFrame(
       action: 'hit',
       frameIdx: f,
       blink: true,
-      bobY: f === 0 ? 1 : 0,
-      leanX: f <= 1 ? -2 : -1,
-      legAX: -1,
+      bobY: f === 0 ? 2 : 0,
+      leanX: f <= 1 ? -3 : -1,
+      legAX: -2,
       legALift: 0,
-      legBX: 1,
-      legBLift: f === 0 ? 1 : 0,
-      armASwing: -2,
-      armBSwing: -2,
-      sway: 2,
+      legBX: 2,
+      legBLift: f === 0 ? 2 : 0,
+      armASwing: -3,
+      armBSwing: -3,
+      sway: 3,
       weaponAngle: -1.1,
-      handLiftY: -1,
-      handPushX: -1,
+      handLiftY: -2,
+      handPushX: -2,
       bowPull: 0,
       showSlash: false,
       slashPhase: 0,
@@ -369,17 +418,17 @@ export function resolveHeroPoseFrame(
       action: 'death',
       frameIdx: f,
       blink: true,
-      bobY: [1, 3, 6, 9, 10][f],
-      leanX: [-1, -2, -2, -3, -3][f],
-      legAX: -2,
+      bobY: [2, 5, 9, 12, 14][f],
+      leanX: [-1, -2, -3, -4, -4][f],
+      legAX: -3,
       legALift: 0,
-      legBX: 2,
+      legBX: 3,
       legBLift: 0,
-      armASwing: -1,
-      armBSwing: 1,
-      sway: 1,
-      weaponAngle: 0.8 + f * 0.2,
-      handLiftY: 2,
+      armASwing: -2,
+      armBSwing: 2,
+      sway: 2,
+      weaponAngle: 0.9 + f * 0.2,
+      handLiftY: 3,
       handPushX: 0,
       bowPull: 0,
       showSlash: false,
@@ -390,22 +439,22 @@ export function resolveHeroPoseFrame(
 
   if (normalized === 'victory') {
     const f = safeF % 5
-    const jump = [0, -2, -3, -1, 0][f]
+    const jump = [0, -3, -5, -2, 0][f]
     return {
       action: 'victory',
       frameIdx: f,
       blink: false,
       bobY: jump,
       leanX: 0,
-      legAX: -1,
-      legALift: f === 2 ? 2 : 0,
-      legBX: 1,
-      legBLift: f === 2 ? 2 : 0,
-      armASwing: -3,
-      armBSwing: -4,
-      sway: -2,
+      legAX: -2,
+      legALift: f === 2 ? 3 : 0,
+      legBX: 2,
+      legBLift: f === 2 ? 3 : 0,
+      armASwing: -4,
+      armBSwing: -6,
+      sway: -3,
       weaponAngle: -1.65,
-      handLiftY: -6,
+      handLiftY: -9,
       handPushX: 0,
       bowPull: 0,
       showSlash: false,
@@ -430,7 +479,7 @@ export function resolveHeroPoseFrame(
     armASwing: 0,
     armBSwing: 0,
     sway: f === 2 ? -1 : f === 3 ? 1 : 0,
-    weaponAngle: weapon === 'staff' ? -1.45 : weapon === 'bow' ? 0.08 : -0.58,
+    weaponAngle: weapon === 'staff' ? -1.42 : weapon === 'bow' ? 0.08 : 0.45,
     handLiftY: 0,
     handPushX: 0,
     bowPull: 0,
@@ -461,90 +510,549 @@ interface HeroPalette {
   accentDark: string
   cape: string
   capeDark: string
+  gold: string
+  goldHi: string
+  goldDark: string
   eye: string
 }
 
+const JOB_PALETTE_SPEC: Record<
+  string,
+  {
+    hair: string
+    body: string
+    legs: string
+    accent: string
+    cape: string
+    boot: string
+    eye: string
+  }
+> = {
+  // Exact visual match to user's 15-class reference art
+  novice: {
+    hair: '#2b201c',
+    body: '#475569',
+    legs: '#272c38',
+    accent: '#dc2626',
+    cape: '#b91c1c',
+    boot: '#3f2e26',
+    eye: '#261712',
+  },
+  swordsman: {
+    hair: '#261d1a',
+    body: '#cbd5e1',
+    legs: '#475569',
+    accent: '#f59e0b',
+    cape: '#e2e8f0',
+    boot: '#64748b',
+    eye: '#1e1b24',
+  },
+  mage: {
+    hair: '#281e1c',
+    body: '#5b21b6',
+    legs: '#2e1065',
+    accent: '#f59e0b',
+    cape: '#4c1d95',
+    boot: '#4c1d95',
+    eye: '#3b0764',
+  },
+  archer: {
+    hair: '#2a1e18',
+    body: '#166534',
+    legs: '#4a3522',
+    accent: '#d97706',
+    cape: '#15803d',
+    boot: '#5c371c',
+    eye: '#14532d',
+  },
+  cleric: {
+    hair: '#2a201b',
+    body: '#f8fafc',
+    legs: '#cbd5e1',
+    accent: '#38bdf8',
+    cape: '#e0f2fe',
+    boot: '#64748b',
+    eye: '#0369a1',
+  },
+  merchant: {
+    hair: '#2c2019',
+    body: '#b45309',
+    legs: '#451a03',
+    accent: '#fbbf24',
+    cape: '#92400e',
+    boot: '#78350f',
+    eye: '#2e1a0c',
+  },
+  thief: {
+    hair: '#221c1d',
+    body: '#27272a',
+    legs: '#18181b',
+    accent: '#dc2626',
+    cape: '#991b1b',
+    boot: '#18181b',
+    eye: '#7f1d1d',
+  },
+  kensei: {
+    hair: '#211b1b',
+    body: '#dc2626',
+    legs: '#1e293b',
+    accent: '#f8fafc',
+    cape: '#b91c1c',
+    boot: '#7f1d1d',
+    eye: '#1e1b24',
+  },
+  iron_fist: {
+    hair: '#281f1b',
+    body: '#f59e0b',
+    legs: '#1c1917',
+    accent: '#ef4444',
+    cape: '#dc2626',
+    boot: '#78350f',
+    eye: '#7c2d12',
+  },
+  wicked_necromancer: {
+    hair: '#241e26',
+    body: '#3b2454',
+    legs: '#1c1629',
+    accent: '#a855f7',
+    cape: '#2e1065',
+    boot: '#1e1b2e',
+    eye: '#9333ea',
+  },
+  the_king: {
+    hair: '#291e1a',
+    body: '#b91c1c',
+    legs: '#450a0a',
+    accent: '#fbbf24',
+    cape: '#991b1b',
+    boot: '#7f1d1d',
+    eye: '#451a03',
+  },
+  sinister: {
+    hair: '#1f1b24',
+    body: '#272030',
+    legs: '#14111c',
+    accent: '#a855f7',
+    cape: '#1e162b',
+    boot: '#18181b',
+    eye: '#6b21a8',
+  },
+  templar: {
+    hair: '#261f1d',
+    body: '#1e40af',
+    legs: '#1e293b',
+    accent: '#fbbf24',
+    cape: '#1d4ed8',
+    boot: '#334155',
+    eye: '#1e3a8a',
+  },
+  nekobaku: {
+    hair: '#2c201b',
+    body: '#f1f5f9',
+    legs: '#5c3c24',
+    accent: '#22c55e',
+    cape: '#cbd5e1',
+    boot: '#451a03',
+    eye: '#15803d',
+  },
+  mamushi: {
+    hair: '#201c24',
+    body: '#2e1f3d',
+    legs: '#18181b',
+    accent: '#4ade80',
+    cape: '#4c1d95',
+    boot: '#1e1b2e',
+    eye: '#16a34a',
+  },
+}
+
 function buildPalette(colors: HumanColors, jobId: string, loadout?: FashionLoadoutInput | null): HeroPalette {
-  const skin = colors.skin ?? '#f7cba4'
+  const skin = colors.skin ?? '#f6cbb0'
+  const spec = JOB_PALETTE_SPEC[jobId] ?? JOB_PALETTE_SPEC.novice
   const hairDef = loadout?.hair ? getFashionItemDef(loadout.hair) : null
   const costumeDef = loadout?.costume ? getFashionItemDef(loadout.costume) : null
   const pantsDef = loadout?.pants ? getFashionItemDef(loadout.pants) : null
   const shoesDef = loadout?.shoes ? getFashionItemDef(loadout.shoes) : null
 
-  // Batch 1 tailored palettes matching /Characters/*/concept.png
-  let defaultBody = colors.body
-  let defaultLegs = colors.legs
-  let defaultHair = colors.hair
-  let defaultAccent = colors.accent
-  let defaultCape = colors.cape ?? shadePx(colors.accent, -0.25)
-  let defaultBoot = '#6f4126'
-
-  if (jobId === 'novice') {
-    defaultHair = '#875130'
-    defaultBody = '#596e84'
-    defaultLegs = '#3d4a59'
-    defaultAccent = '#dc2626'
-    defaultCape = '#c81e1e'
-    defaultBoot = '#784421'
-  } else if (jobId === 'swordsman') {
-    defaultHair = '#dc2626'
-    defaultBody = '#94a3b8'
-    defaultLegs = '#475569'
-    defaultAccent = '#b91c1c'
-    defaultCape = '#b91c1c'
-    defaultBoot = '#64748b'
-  } else if (jobId === 'mage') {
-    defaultHair = '#c4b5fd'
-    defaultBody = '#4c1d95'
-    defaultLegs = '#2e1065'
-    defaultAccent = '#f59e0b'
-    defaultCape = '#312e81'
-    defaultBoot = '#4c1d95'
-  } else if (jobId === 'archer') {
-    defaultHair = '#9a3412'
-    defaultBody = '#7c4a26'
-    defaultLegs = '#3f3428'
-    defaultAccent = '#16a34a'
-    defaultCape = '#15803d'
-    defaultBoot = '#5c371d'
-  } else if (jobId === 'cleric') {
-    defaultHair = '#e6ad47'
-    defaultBody = '#f1f5f9'
-    defaultLegs = '#bae6fd'
-    defaultAccent = '#38bdf8'
-    defaultCape = '#7dd3fc'
-    defaultBoot = '#e2e8f0'
-  }
-
-  const hair = hairDef?.primaryColor ?? defaultHair
-  const body = costumeDef?.primaryColor ?? defaultBody
-  const legs = pantsDef?.primaryColor ?? costumeDef?.paletteOverride?.legs ?? defaultLegs
-  const boot = shoesDef?.primaryColor ?? defaultBoot
-  const accent = costumeDef?.accentColor ?? defaultAccent
-  const cape = costumeDef ? costumeDef.secondaryColor : defaultCape
+  const hair = hairDef?.primaryColor ?? spec.hair
+  const body = costumeDef?.primaryColor ?? spec.body
+  const legs = pantsDef?.primaryColor ?? costumeDef?.paletteOverride?.legs ?? spec.legs
+  const boot = shoesDef?.primaryColor ?? spec.boot
+  const accent = costumeDef?.accentColor ?? spec.accent
+  const cape = costumeDef ? costumeDef.secondaryColor : spec.cape
 
   return {
     skin,
-    skinHi: shadePx(skin, 0.16),
+    skinHi: shadePx(skin, 0.2),
     skinDark: shadePx(skin, -0.22),
     hair,
-    hairHi: hairDef?.accentColor ?? shadePx(hair, 0.28),
-    hairDark: hairDef?.secondaryColor ?? shadePx(hair, -0.32),
+    hairHi: hairDef?.accentColor ?? shadePx(hair, 0.42),
+    hairDark: hairDef?.secondaryColor ?? shadePx(hair, -0.35),
     body,
-    bodyHi: shadePx(body, 0.22),
-    bodyDark: costumeDef?.secondaryColor ?? shadePx(body, -0.28),
+    bodyHi: shadePx(body, 0.24),
+    bodyDark: costumeDef?.secondaryColor ?? shadePx(body, -0.3),
     legs,
-    legsHi: shadePx(legs, 0.18),
-    legsDark: pantsDef?.secondaryColor ?? shadePx(legs, -0.28),
+    legsHi: shadePx(legs, 0.2),
+    legsDark: pantsDef?.secondaryColor ?? shadePx(legs, -0.3),
     boot,
     bootHi: shoesDef?.accentColor ?? shadePx(boot, 0.26),
-    bootDark: shoesDef?.secondaryColor ?? shadePx(boot, -0.3),
+    bootDark: shoesDef?.secondaryColor ?? shadePx(boot, -0.32),
     accent,
-    accentHi: shadePx(accent, 0.3),
+    accentHi: shadePx(accent, 0.34),
     accentDark: shadePx(accent, -0.28),
     cape,
-    capeDark: shadePx(cape, -0.3),
-    eye: colors.eye ?? (jobId === 'archer' ? '#15803d' : jobId === 'cleric' ? '#0284c7' : jobId === 'mage' ? '#6d28d9' : '#3b2419'),
+    capeDark: shadePx(cape, -0.34),
+    gold: '#eab308',
+    goldHi: '#fef08a',
+    goldDark: '#92400e',
+    eye: colors.eye ?? spec.eye,
+  }
+}
+
+function getSkillThemeColors(jobId: string, weaponSkinId?: string | null): {
+  c1: string
+  c2: string
+  c3: string
+} {
+  const skinDef = weaponSkinId ? getFashionItemDef(weaponSkinId) : null
+  if (skinDef) {
+    return {
+      c1: skinDef.primaryColor,
+      c2: skinDef.accentColor,
+      c3: '#ffffff',
+    }
+  }
+  switch (jobId) {
+    case 'novice':
+      return { c1: '#ef4444', c2: '#38bdf8', c3: '#ffffff' }
+    case 'swordsman':
+      return { c1: '#f59e0b', c2: '#60a5fa', c3: '#fef9c3' }
+    case 'mage':
+      return { c1: '#a855f7', c2: '#22d3ee', c3: '#fae8ff' }
+    case 'archer':
+      return { c1: '#22c55e', c2: '#bef264', c3: '#ecfccb' }
+    case 'cleric':
+      return { c1: '#fbbf24', c2: '#38bdf8', c3: '#fffbeb' }
+    case 'merchant':
+      return { c1: '#f59e0b', c2: '#fde047', c3: '#ffffff' }
+    case 'thief':
+      return { c1: '#f43f5e', c2: '#c084fc', c3: '#ffffff' }
+    case 'kensei':
+      return { c1: '#38bdf8', c2: '#fb7185', c3: '#ffffff' }
+    case 'iron_fist':
+      return { c1: '#f97316', c2: '#fde047', c3: '#ffffff' }
+    case 'wicked_necromancer':
+      return { c1: '#a855f7', c2: '#38bdf8', c3: '#f5d0fe' }
+    case 'the_king':
+      return { c1: '#fbbf24', c2: '#ef4444', c3: '#ffffff' }
+    case 'sinister':
+      return { c1: '#9333ea', c2: '#f43f5e', c3: '#f5d0fe' }
+    case 'templar':
+      return { c1: '#3b82f6', c2: '#fbbf24', c3: '#ffffff' }
+    case 'nekobaku':
+      return { c1: '#4ade80', c2: '#bef264', c3: '#ffffff' }
+    case 'mamushi':
+      return { c1: '#4ade80', c2: '#a855f7', c3: '#ecfccb' }
+    default:
+      return { c1: '#38bdf8', c2: '#fde047', c3: '#ffffff' }
+  }
+}
+
+function drawAttackAndSkillVfx(
+  vfx: PixelGrid,
+  cx: number,
+  torsoY: number,
+  headY: number,
+  footY: number,
+  hx: number,
+  hy: number,
+  dir: Dir,
+  jobId: string,
+  weapon: WeaponType | null,
+  pose: HeroPoseFrame,
+  weaponSkinId?: string | null,
+): void {
+  const { c1, c2, c3 } = getSkillThemeColors(jobId, weaponSkinId)
+  const sideView = dir === 'left' || dir === 'right'
+  const isUp = dir === 'up'
+
+  // 1) Basic Attack VFX (5F) in all 4 directions
+  if (pose.action === 'attack' && pose.showSlash) {
+    const ph = pose.slashPhase // 1, 2, 3
+    if (weapon === 'bow' && jobId === 'archer') {
+      if (sideView) {
+        const ax = hx + (ph === 1 ? 8 : ph === 2 ? 15 : 21)
+        vfx.line(hx + 3, hy, ax, hy, c1, 1)
+        vfx.line(ax - 4, hy, ax, hy, c3, 2)
+        vfx.px(ax - 3, hy - 2, c2)
+        vfx.px(ax - 3, hy + 2, c2)
+        vfx.sparkle4(ax + 1, hy, ph === 2 ? 3 : 2, c3, c1)
+      } else {
+        const ay = isUp ? headY - 6 - ph * 4 : footY - 8 + ph * 2
+        vfx.line(cx, hy, cx, ay, c1, 2)
+        vfx.sparkle4(cx, ay, 2, c3, c2)
+      }
+      return
+    }
+
+    if (weapon === 'staff' || jobId === 'mage' || jobId === 'cleric' || jobId === 'wicked_necromancer' || jobId === 'the_king' || jobId === 'nekobaku') {
+      const burstX = sideView ? hx + 9 + ph * 4 : cx + (isUp ? 0 : 12)
+      const burstY = sideView ? hy - 3 : isUp ? headY - 6 - ph * 2 : torsoY + 6 + ph * 2
+      vfx.sparkle4(burstX, burstY, ph === 2 ? 4 : 3, c3, c1)
+      vfx.arcRing(burstX, burstY, 4 + ph, 3 + Math.floor(ph / 2), c1, c2)
+      if (ph <= 2) {
+        vfx.arcRing(hx + 2, hy - 8, 4, 4, c2, c3)
+      }
+      return
+    }
+
+    // Crisp multi-layered crescent slash for melee classes (Wayfarer, Vanguard, Goldweaver, Nightveil, Shinkage, Titanfist, Dreadfang, Aegis, Venomblade)
+    if (sideView) {
+      const arcX = hx + 6
+      const arcY = hy - 3
+      if (ph === 1) {
+        vfx.line(arcX - 4, arcY - 14, arcX + 6, arcY - 4, c2, 2)
+        vfx.line(arcX + 6, arcY - 4, arcX + 9, arcY + 6, c3, 2)
+        vfx.sparkle4(arcX + 7, arcY - 6, 2, c3, c1)
+      } else if (ph === 2) {
+        vfx.line(arcX - 2, arcY - 13, arcX + 9, arcY, c3, 2)
+        vfx.line(arcX + 9, arcY, arcX + 3, arcY + 13, c1, 2)
+        vfx.line(arcX + 5, arcY - 9, arcX + 12, arcY + 2, c2, 2)
+        vfx.sparkle4(arcX + 11, arcY + 2, 3, c3, c1)
+      } else {
+        vfx.line(arcX + 4, arcY - 3, arcX + 1, arcY + 11, c1, 2)
+        vfx.sparkle4(arcX + 5, arcY + 9, 2, c3, c2)
+      }
+    } else if (!isUp) {
+      const sy = torsoY + 14
+      if (ph === 1) {
+        vfx.line(cx + 12, sy - 8, cx + 16, sy + 1, c2, 2)
+        vfx.line(cx + 16, sy + 1, cx + 6, sy + 7, c3, 2)
+      } else if (ph === 2) {
+        vfx.line(cx + 15, sy - 3, cx, sy + 8, c3, 2)
+        vfx.line(cx, sy + 8, cx - 15, sy + 2, c1, 2)
+        vfx.line(cx + 10, sy + 3, cx - 9, sy + 9, c2, 2)
+        vfx.sparkle4(cx - 12, sy + 3, 3, c3, c1)
+      } else {
+        vfx.line(cx - 6, sy + 6, cx - 15, sy - 2, c1, 2)
+      }
+    } else {
+      const sy = headY - 6
+      if (ph === 1 || ph === 2) {
+        vfx.line(cx - 14, sy + 4, cx, sy - 5, c3, 2)
+        vfx.line(cx, sy - 5, cx + 14, sy + 4, c1, 2)
+        vfx.sparkle4(cx, sy - 6, 3, c3, c2)
+      } else {
+        vfx.line(cx + 6, sy, cx + 13, sy + 5, c2, 2)
+      }
+    }
+    return
+  }
+
+  // 2) Signature Skill VFX (6F) — ALWAYS frames around/outside the face so hero eyes & features remain sharp!
+  if (pose.action === 'skill') {
+    const f = pose.frameIdx
+    const ringRx = f <= 1 ? 14 : f <= 3 ? 20 : 17
+    const ringRy = f <= 1 ? 4 : 6
+    vfx.arcRing(cx, footY - 1, ringRx, ringRy, c1, c2)
+    if (f >= 1 && f <= 4) {
+      vfx.arcRing(cx, footY - 1, Math.max(8, ringRx - 6), Math.max(2, ringRy - 2), c2, c3)
+      vfx.px(cx - ringRx, footY - 1, c3)
+      vfx.px(cx + ringRx, footY - 1, c3)
+      vfx.px(cx, footY - 1 + ringRy, c3)
+    }
+
+    const rise = f * 3
+    vfx.px(cx - 18, footY - 8 - (rise % 24), c2)
+    vfx.px(cx + 18, footY - 13 - ((rise + 7) % 24), c1)
+    vfx.px(cx - 13, footY - 22 - ((rise + 11) % 20), c3)
+    vfx.px(cx + 14, footY - 24 - ((rise + 5) % 20), c2)
+
+    if (f < 1 || f > 4) return
+
+    if (jobId === 'swordsman' || jobId === 'templar') {
+      // Giant sky-breaker blade / sacred lance crest flanking to the right side + ground shockwave
+      const bx = sideView ? cx + 18 : cx + 16
+      const by = torsoY - 14 + Math.min(3, f) * 4
+      vfx.line(bx, by - 13, bx, by + 13, c3, 2)
+      vfx.line(bx - 2, by - 10, bx - 2, by + 10, c1, 2)
+      vfx.line(bx - 6, by + 4, bx + 6, by + 4, c2, 2)
+      if (f >= 2) {
+        vfx.line(cx - 18, footY - 4, cx + 20, footY - 4, c2, 2)
+        vfx.sparkle4(bx, by + 13, 4, c3, c2)
+      }
+    } else if (jobId === 'mage' || jobId === 'wicked_necromancer') {
+      // Orbiting crystal shards / skull-flames around perimeter + crown star cleanly above head
+      const orbR = f === 2 || f === 3 ? 23 : 20
+      for (let i = 0; i < 4; i++) {
+        const a = f * 0.65 + (i * Math.PI) / 2
+        const ox = Math.round(cx + Math.cos(a) * orbR)
+        const oy = Math.round(torsoY + 2 + Math.sin(a) * (orbR * 0.65))
+        if (Math.abs(ox - cx) <= 9 && oy >= headY - 2 && oy <= headY + 16) continue
+        vfx.rect(ox - 1, oy - 3, 3, 5, c1)
+        vfx.px(ox, oy - 2, c3)
+        vfx.px(ox, oy + 2, c2)
+      }
+      if (f === 2 || f === 3) {
+        vfx.sparkle4(cx, Math.max(4, headY - 12), 3, c3, c2)
+      }
+    } else if (jobId === 'archer' || jobId === 'mamushi') {
+      // Swirling wind/venom ribbons + triple gale arrows/fangs
+      vfx.line(cx - 20, torsoY + 10, cx - 12, torsoY - 8, c2, 2)
+      vfx.line(cx + 12, torsoY - 8, cx + 20, torsoY + 10, c1, 2)
+      if (f >= 2) {
+        for (const dy of [-7, 0, 7]) {
+          const sx = sideView ? cx + 10 : cx + dy * 2
+          const sy = sideView ? torsoY + dy : headY - 8
+          const ex = sideView ? sx + 14 : sx + dy
+          const ey = sideView ? sy + Math.round(dy * 0.35) : sy - 9
+          vfx.line(sx, sy, ex, ey, c1, 2)
+          vfx.px(ex, ey, c3)
+        }
+        if (sideView) vfx.sparkle4(cx + 24, torsoY, 3, c3, c1)
+      }
+    } else if (jobId === 'cleric' || jobId === 'the_king') {
+      // Twin flanking golden sanctuary / imperial pillars + overhead crown star
+      vfx.line(cx - 15, footY - 3, cx - 15, 6, c2, 2)
+      vfx.line(cx + 15, footY - 3, cx + 15, 6, c2, 2)
+      vfx.line(cx - 18, footY - 6, cx - 18, 14, c1, 1)
+      vfx.line(cx + 18, footY - 6, cx + 18, 14, c1, 1)
+      if (f === 2 || f === 3) {
+        vfx.sparkle4(cx, Math.max(4, headY - 11), 3, c3, c1)
+        vfx.sparkle4(cx - 19, torsoY - 5, 3, c3, c2)
+        vfx.sparkle4(cx + 19, torsoY - 5, 3, c3, c2)
+      }
+    } else if (jobId === 'iron_fist') {
+      // Erupting twin magma/fire shock pillars + flame ring
+      vfx.line(cx - 16, footY - 3, cx - 13, torsoY - 10, c1, 2)
+      vfx.line(cx + 16, footY - 3, cx + 13, torsoY - 10, c1, 2)
+      vfx.sparkle4(cx - 14, torsoY - 12, 3, c3, c2)
+      vfx.sparkle4(cx + 14, torsoY - 12, 3, c3, c2)
+      vfx.line(cx - 20, footY - 5, cx + 20, footY - 5, c2, 2)
+    } else if (jobId === 'kensei' || jobId === 'sinister' || jobId === 'thief') {
+      // Twin diagonal iaijutsu / reaper X-slashes flanking hero cleanly outside head
+      vfx.line(cx - 21, torsoY - 6, cx - 12, torsoY + 12, c1, 2)
+      vfx.line(cx + 12, torsoY + 12, cx + 21, torsoY - 6, c3, 2)
+      vfx.line(cx - 16, footY - 6, cx + 16, footY - 6, c2, 2)
+      vfx.sparkle4(cx - 18, torsoY - 8, 3, c3, c1)
+      vfx.sparkle4(cx + 18, torsoY - 8, 3, c3, c2)
+    } else {
+      // Wayfarer, Goldweaver, Pawchemist: Flanking ascending energy arcs + overhead star
+      const waveY = torsoY + 8 - Math.min(5, f)
+      vfx.line(cx - 20, waveY + 5, cx - 12, waveY - 7, c1, 2)
+      vfx.line(cx + 12, waveY - 7, cx + 20, waveY + 5, c3, 2)
+      vfx.line(cx - 13, footY - 7, cx + 13, footY - 7, c2, 2)
+      vfx.sparkle4(cx, Math.max(4, headY - 11), f === 2 || f === 3 ? 3 : 2, c3, c2)
+      vfx.sparkle4(cx - 18, torsoY + 2, 2, c2, c1)
+      vfx.sparkle4(cx + 18, torsoY + 2, 2, c2, c1)
+    }
+  }
+}
+
+function drawOffHandClassGear(
+  g: PixelGrid,
+  vfx: PixelGrid,
+  lx: number,
+  ly: number,
+  jobId: string,
+  pose: HeroPoseFrame,
+  sideView: boolean,
+  isUp: boolean,
+  weaponSkinId?: string | null,
+): void {
+  const skinDef = weaponSkinId ? getFashionItemDef(weaponSkinId) : null
+  const glow = skinDef?.accentColor
+  const glowDark = skinDef?.primaryColor
+
+  // Vanguard & Aegis Knight Kite Shield
+  if (jobId === 'swordsman' || jobId === 'templar') {
+    const sx = sideView ? lx + 1 : lx - 4
+    const sy = ly - 7
+    const bodyCol = jobId === 'templar' ? '#1e3a8a' : '#334155'
+    const hiCol = jobId === 'templar' ? '#3b82f6' : '#64748b'
+    const rimCol = '#eab308'
+    g.rect(sx, sy, 8, 11, rimCol)
+    g.rect(sx + 1, sy + 1, 6, 9, bodyCol)
+    g.rect(sx + 1, sy + 1, 3, 4, hiCol)
+    g.rect(sx + 1, sy + 11, 6, 2, rimCol)
+    g.rect(sx + 2, sy + 11, 4, 2, bodyCol)
+    g.rect(sx + 3, sy + 13, 2, 1, rimCol)
+    // Golden cross emblem
+    g.line(sx + 4, sy + 2, sx + 4, sy + 9, '#fef08a', 1)
+    g.line(sx + 2, sy + 5, sx + 6, sy + 5, '#fef08a', 1)
+    return
+  }
+
+  // Nightveil Dual Obsidian Dagger (off-hand)
+  if (jobId === 'thief') {
+    const col = glowDark ?? '#64748b'
+    const edge = glow ?? '#c084fc'
+    g.line(lx, ly, lx - 6, ly + 6, col, 2)
+    g.line(lx - 1, ly + 1, lx - 7, ly + 7, edge, 1)
+    g.px(lx + 1, ly - 1, '#eab308')
+    return
+  }
+
+  // Dreadfang Dual Demon Scythe (off-hand)
+  if (jobId === 'sinister') {
+    const blade = glowDark ?? '#9333ea'
+    const edge = glow ?? '#f0abfc'
+    const topX = lx - 5
+    const topY = ly - 13
+    g.line(lx + 1, ly + 8, topX, topY, '#27272a', 2)
+    g.line(topX, topY, topX - 9, topY + 2, blade, 3)
+    g.line(topX - 9, topY + 2, topX - 13, topY + 10, blade, 2)
+    g.line(topX - 1, topY + 1, topX - 9, topY + 3, edge, 1)
+    g.line(topX - 9, topY + 3, topX - 12, topY + 10, edge, 1)
+    vfx.px(topX - 13, topY + 10, '#ffffff')
+    vfx.px(topX - 9, topY + 1, '#f5d0fe')
+    return
+  }
+
+  // Titanfist Blazing Flame Gauntlet (off-hand)
+  if (jobId === 'iron_fist') {
+    g.oval(lx, ly, 4, 4, '#b45309')
+    g.rect(lx - 2, ly - 2, 5, 5, '#ea580c')
+    g.px(lx, ly - 1, '#fef08a')
+    const flicker = pose.frameIdx % 2
+    vfx.oval(lx, ly - 4 - flicker, 3, 4, glowDark ?? '#f97316')
+    vfx.oval(lx, ly - 3 - flicker, 2, 2, glow ?? '#fde047')
+    vfx.px(lx - 1, ly - 8 - flicker, '#fde047')
+    vfx.px(lx + 1, ly - 6 - flicker, '#ffffff')
+    return
+  }
+
+  // Grimcaller Floating Violet Spirit-Flame Orb
+  if (jobId === 'wicked_necromancer' && !isUp) {
+    const ox = lx - (sideView ? 2 : 3)
+    const oy = ly - 7 + (pose.frameIdx % 2 === 0 ? 0 : -1)
+    vfx.oval(ox, oy, 4, 5, glowDark ?? '#9333ea')
+    vfx.oval(ox, oy + 1, 3, 3, glow ?? '#e879f9')
+    vfx.rect(ox - 1, oy, 2, 2, '#ffffff')
+    vfx.px(ox, oy - 5, glow ?? '#d8b4fe')
+    vfx.px(ox - 1, oy - 6, '#f5d0fe')
+    return
+  }
+
+  // Pawchemist Glowing Neon-Green Alchemy Flask (prominent shoulder-level sphere)
+  if (jobId === 'nekobaku' && !isUp) {
+    const fx = lx - (sideView ? 1 : 3)
+    const fy = ly - 5
+    g.rect(fx - 1, fy - 6, 3, 2, '#92400e') // cork
+    g.rect(fx - 1, fy - 4, 3, 2, '#cbd5e1') // glass neck
+    g.oval(fx, fy, 4, 4, '#15803d')
+    g.oval(fx, fy + 1, 3, 3, glow ?? '#4ade80')
+    g.oval(fx, fy + 1, 2, 2, '#bef264')
+    g.px(fx - 1, fy - 1, '#ffffff')
+    vfx.px(fx - 2, fy - 5, glow ?? '#86efac')
+    vfx.px(fx + 3, fy - 4, '#bbf7d0')
+    return
+  }
+
+  // Arcanist Hip Spellbook
+  if (jobId === 'mage' && !isUp) {
+    g.plate(lx - 2, ly - 2, 5, 6, '#78350f', '#b45309', '#451a03')
+    g.px(lx, ly + 1, '#c084fc')
   }
 }
 
@@ -565,138 +1073,256 @@ function drawPixelWeapon(
 
   const skinDef = weaponSkinId ? getFashionItemDef(weaponSkinId) : null
   const effColor = skinDef?.primaryColor ?? weaponColor
-  const bladeHi = skinDef?.accentColor ?? shadePx(effColor, 0.45)
-  const bladeDark = skinDef?.secondaryColor ?? shadePx(effColor, -0.3)
-  const gold = '#fbbf24'
+  const bladeHi = skinDef?.accentColor ?? shadePx(effColor, 0.48)
+  const bladeDark = skinDef?.secondaryColor ?? shadePx(effColor, -0.32)
+  const gold = '#eab308'
   const goldHi = '#fef08a'
+  const goldDark = '#92400e'
   const wood = '#784421'
 
-  if (weapon === 'bow') {
+  // 1. Titanfist Main-Hand Blazing Gauntlet
+  if (jobId === 'iron_fist') {
+    g.oval(hx, hy, 4, 4, '#b45309')
+    g.rect(hx - 2, hy - 2, 5, 5, '#ea580c')
+    g.px(hx, hy - 1, '#fef08a')
+    const flicker = pose.frameIdx % 2
+    vfx.oval(hx, hy - 4 - flicker, 3, 4, skinDef ? effColor : '#f97316')
+    vfx.oval(hx, hy - 3 - flicker, 2, 2, skinDef ? bladeHi : '#fde047')
+    vfx.px(hx + 1, hy - 8 - flicker, skinDef ? bladeHi : '#fde047')
+    vfx.px(hx, hy - 6 - flicker, '#ffffff')
+    return
+  }
+
+  // 2. Dreadfang & Venomblade Curved Scythes (checked BEFORE bow because mamushi uses bow slot in data)
+  if (jobId === 'sinister' || jobId === 'mamushi') {
+    const isVenom = jobId === 'mamushi'
+    const ang = sideView ? pose.weaponAngle : isUp ? -1.45 : pose.action === 'attack' || pose.action === 'skill' ? pose.weaponAngle : -0.92
+    const cos = Math.cos(ang)
+    const sin = Math.sin(ang)
+    const pxp = -sin
+    const pyp = cos
+    const tx = Math.round(hx + cos * 17)
+    const ty = Math.round(hy + sin * 17)
+    g.line(hx - cos * 5, hy - sin * 5, tx, ty, '#27272a', 2)
+    const bladeC = skinDef ? effColor : isVenom ? '#16a34a' : '#9333ea'
+    const edgeC = skinDef ? bladeHi : isVenom ? '#bef264' : '#f0abfc'
+    g.line(tx, ty, tx + pxp * 10 - cos * 2, ty + pyp * 10 - sin * 2, bladeC, 3)
+    g.line(tx + pxp * 10 - cos * 2, ty + pyp * 10 - sin * 2, tx + pxp * 13 - cos * 8, ty + pyp * 13 - sin * 8, bladeC, 2)
+    g.line(tx + pxp * 1, ty + pyp * 1, tx + pxp * 10 - cos * 1, ty + pyp * 10 - sin * 1, edgeC, 1)
+    g.line(tx + pxp * 10 - cos * 1, ty + pyp * 10 - sin * 1, tx + pxp * 12 - cos * 7, ty + pyp * 12 - sin * 7, edgeC, 1)
+    vfx.px(tx + pxp * 13 - cos * 8, ty + pyp * 13 - sin * 8, '#ffffff')
+    vfx.px(tx + pxp * 9 - cos * 1, ty + pyp * 9 - sin * 1, edgeC)
+    return
+  }
+
+  // 3. Pawchemist Emerald Reagent Vials / Catalyst Rig (checked BEFORE bow)
+  if (jobId === 'nekobaku') {
+    const vx = Math.round(hx)
+    const vy = Math.round(hy)
+    g.plate(vx - 2, vy - 2, 5, 4, '#92400e', '#d97706', '#451a03')
+    g.rect(vx - 2, vy - 6, 2, 4, skinDef ? effColor : '#22c55e')
+    g.rect(vx + 1, vy - 5, 2, 3, skinDef ? bladeHi : '#4ade80')
+    g.px(vx - 2, vy - 6, '#ffffff')
+    g.px(vx + 1, vy - 5, '#bef264')
+    vfx.px(vx, vy - 8, skinDef ? bladeHi : '#86efac')
+    return
+  }
+
+  // 4. Windstalker Curved Emerald-Gold Bow
+  if (weapon === 'bow' || jobId === 'archer') {
     const bx = Math.round(hx)
     const by = Math.round(hy)
-    const bowWood = skinDef ? effColor : '#a16207'
-    const bowHi = skinDef ? bladeHi : '#d97706'
-    const bowDark = skinDef ? bladeDark : '#713f12'
+    const bowWood = skinDef ? effColor : '#65a30d'
+    const bowHi = skinDef ? bladeHi : '#eab308'
+    const bowDark = skinDef ? bladeDark : '#365314'
     if (sideView) {
-      // Recurve bow held forward
-      g.px(bx - 1, by - 7, gold)
-      g.px(bx, by - 6, bowDark)
-      g.px(bx + 1, by - 5, bowWood)
-      g.px(bx + 2, by - 4, bowWood)
-      g.line(bx + 2, by - 3, bx + 2, by + 3, bowHi, 1)
-      g.px(bx + 1, by, wood) // grip
-      g.px(bx + 2, by + 4, bowWood)
-      g.px(bx + 1, by + 5, bowWood)
-      g.px(bx, by + 6, bowDark)
-      g.px(bx - 1, by + 7, gold)
+      g.px(bx - 1, by - 10, goldHi)
+      g.line(bx - 1, by - 9, bx + 3, by - 4, bowWood, 2)
+      g.line(bx + 3, by - 4, bx + 3, by + 4, bowHi, 2)
+      g.line(bx + 3, by + 4, bx - 1, by + 9, bowDark, 2)
+      g.px(bx - 1, by + 10, goldHi)
+      g.rect(bx + 2, by - 1, 2, 3, wood)
 
-      const pullShift = pose.bowPull === 1 ? -4 : pose.bowPull === 2 ? 0 : -1
-      g.line(bx - 1, by - 6, bx - 1 + pullShift, by, '#e2e8f0', 1)
-      g.line(bx - 1 + pullShift, by, bx - 1, by + 6, '#e2e8f0', 1)
+      const pullShift = pose.bowPull === 1 ? -5 : pose.bowPull === 2 ? 0 : -1
+      g.line(bx - 1, by - 9, bx - 1 + pullShift, by, '#e2e8f0', 1)
+      g.line(bx - 1 + pullShift, by, bx - 1, by + 9, '#e2e8f0', 1)
 
       if (pose.bowPull === 1) {
-        g.line(bx - 1 + pullShift, by, bx + 7, by, '#f8fafc', 1)
-        g.px(bx + 7, by, '#86efac')
-        g.px(bx + 8, by, '#ffffff')
-      } else if (pose.bowPull === 2) {
-        vfx.line(bx + 3, by, bx + 14, by, '#86efac', 1)
-        vfx.px(bx + 14, by, '#ffffff')
+        g.line(bx - 1 + pullShift, by, bx + 11, by, '#f8fafc', 1)
+        vfx.px(bx + 11, by, skinDef ? bladeHi : '#86efac')
+        vfx.px(bx + 12, by, '#ffffff')
+      }
+      if (skinDef) {
+        vfx.px(bx - 1, by - 11, bladeHi)
+        vfx.px(bx + 4, by, '#ffffff')
       }
     } else if (!isUp) {
-      // Front-view angled recurve bow on side
-      g.line(bx - 2, by - 6, bx + 1, by - 2, bowWood, 1)
-      g.line(bx + 1, by - 2, bx + 1, by + 2, bowHi, 1)
-      g.line(bx + 1, by + 2, bx - 2, by + 6, bowDark, 1)
-      g.px(bx - 2, by - 6, gold)
-      g.px(bx - 2, by + 6, gold)
-      g.line(bx - 2, by - 5, bx - 2, by + 5, '#e2e8f0', 1)
+      g.line(bx - 2, by - 9, bx + 2, by - 3, bowWood, 2)
+      g.line(bx + 2, by - 3, bx + 2, by + 3, bowHi, 2)
+      g.line(bx + 2, by + 3, bx - 2, by + 9, bowDark, 2)
+      g.px(bx - 2, by - 9, goldHi)
+      g.px(bx - 2, by + 9, goldHi)
+      g.line(bx - 2, by - 8, bx - 2, by + 8, '#e2e8f0', 1)
+      if (skinDef) {
+        vfx.px(bx - 2, by - 10, bladeHi)
+        vfx.px(bx + 3, by, '#ffffff')
+      }
     } else {
-      // Up view slung bow arc
-      g.line(bx - 1, by - 6, bx + 2, by, bowWood, 1)
-      g.line(bx + 2, by, bx - 1, by + 6, bowDark, 1)
+      g.line(bx - 1, by - 9, bx + 3, by, bowWood, 2)
+      g.line(bx + 3, by, bx - 1, by + 9, bowDark, 2)
     }
     return
   }
 
-  if (weapon === 'staff') {
-    const shaftCol = jobId === 'cleric' ? '#d97706' : '#784421'
-    const shaftHi = jobId === 'cleric' ? goldHi : '#a16207'
-    const ang = sideView ? pose.weaponAngle : isUp ? -1.45 : -1.35
+  // 5. Vanguard & Goldweaver Heavy Gilded Warhammer
+  if (jobId === 'swordsman' || jobId === 'merchant') {
+    const ang = sideView ? pose.weaponAngle : isUp ? -1.4 : pose.action === 'attack' || pose.action === 'skill' ? pose.weaponAngle : 0.62
     const cos = Math.cos(ang)
     const sin = Math.sin(ang)
-    const sx = Math.round(hx - cos * 5)
-    const sy = Math.round(hy - sin * 5)
-    const tx = Math.round(hx + cos * 11)
-    const ty = Math.round(hy + sin * 11)
+    const pxp = -sin
+    const pyp = cos
+    const tx = Math.round(hx + cos * 15)
+    const ty = Math.round(hy + sin * 15)
 
-    g.line(sx, sy, tx, ty, shaftCol, 1)
-    g.px(Math.round(hx + cos * 2), Math.round(hy + sin * 2), shaftHi)
+    g.line(hx - cos * 3, hy - sin * 3, tx, ty, wood, 2)
+    g.px(hx - cos * 3, hy - sin * 3, gold)
+    const headCol = skinDef ? effColor : jobId === 'merchant' ? gold : '#94a3b8'
+    const headHi = skinDef ? bladeHi : jobId === 'merchant' ? goldHi : '#f8fafc'
+    const headDark = skinDef ? bladeDark : jobId === 'merchant' ? goldDark : '#475569'
+    g.line(tx - pxp * 5, ty - pyp * 5, tx + pxp * 5, ty + pyp * 5, headDark, 3)
+    g.line(tx - pxp * 4, ty - pyp * 4, tx + pxp * 4, ty + pyp * 4, headCol, 3)
+    g.px(tx - pxp * 4, ty - pyp * 4, headHi)
+    g.px(tx + pxp * 4, ty + pyp * 4, gold)
+    if (skinDef) {
+      vfx.px(tx + cos * 2, ty + sin * 2, bladeHi)
+      vfx.px(tx - pxp * 5, ty - pyp * 5, '#ffffff')
+    }
+    return
+  }
+
+  // 5. Aegis Knight Tall Golden Halberd / Spear
+  if (jobId === 'templar') {
+    const ang = sideView ? pose.weaponAngle : isUp ? -1.48 : pose.action === 'attack' || pose.action === 'skill' ? pose.weaponAngle : -1.45
+    const cos = Math.cos(ang)
+    const sin = Math.sin(ang)
+    const pxp = -sin
+    const pyp = cos
+    const bx = Math.round(hx - cos * 7)
+    const by = Math.round(hy - sin * 7)
+    const tx = Math.round(hx + cos * 17)
+    const ty = Math.round(hy + sin * 17)
+    g.line(bx, by, tx, ty, '#b45309', 2)
+    g.px(bx, by, goldHi)
+    // Ornate spearhead
+    const tipCol = skinDef ? effColor : '#eab308'
+    const tipHi = skinDef ? bladeHi : '#fef9c3'
+    g.line(tx - cos * 3, ty - sin * 3, tx + cos * 6, ty + sin * 6, tipCol, 2)
+    g.px(tx + pxp * 2, ty + pyp * 2, tipHi)
+    g.px(tx - pxp * 2, ty - pyp * 2, tipHi)
+    g.px(tx + cos * 6, ty + sin * 6, '#ffffff')
+    if (skinDef) vfx.px(tx + cos * 7, ty + sin * 7, bladeHi)
+    return
+  }
+
+  // 6. Staffs (Arcanist, Luminary, High Sovereign, Grimcaller, Pawchemist)
+  if (weapon === 'staff' || jobId === 'mage' || jobId === 'cleric' || jobId === 'the_king') {
+    const shaftCol = jobId === 'cleric' || jobId === 'the_king' ? goldDark : wood
+    const shaftHi = jobId === 'cleric' || jobId === 'the_king' ? goldHi : '#b45309'
+    const ang = sideView ? pose.weaponAngle : isUp ? -1.48 : pose.action === 'skill' ? -1.52 : -1.44
+    const cos = Math.cos(ang)
+    const sin = Math.sin(ang)
+    const sx = Math.round(hx - cos * 6)
+    const sy = Math.round(hy - sin * 6)
+    const tx = Math.round(hx + cos * 15)
+    const ty = Math.round(hy + sin * 15)
+
+    g.line(sx, sy, tx, ty, shaftCol, 2)
+    g.line(Math.round(hx), Math.round(hy), Math.round(hx + cos * 6), Math.round(hy + sin * 6), shaftHi, 1)
     g.px(sx, sy, gold)
 
     if (jobId === 'cleric' && !skinDef) {
-      // Luminary Sun-Orb Scepter
-      g.rect(tx - 2, ty - 2, 5, 5, '#f59e0b')
-      g.rect(tx - 1, ty - 1, 3, 3, '#fde047')
-      g.px(tx - 1, ty - 1, '#ffffff')
-      g.px(tx - 3, ty, gold)
-      g.px(tx + 3, ty, gold)
+      // Luminary Ornate Sun-Wheel Scepter
+      g.oval(tx, ty, 4, 4, gold)
+      g.oval(tx, ty, 2, 2, '#fef9c3')
+      g.px(tx, ty - 5, goldHi)
+      g.px(tx, ty + 5, goldHi)
+      g.px(tx - 5, ty, goldHi)
+      g.px(tx + 5, ty, goldHi)
+      vfx.px(tx, ty - 6, '#ffffff')
+    } else if (jobId === 'the_king' && !skinDef) {
+      // High Sovereign Ruby Royal Scepter
+      g.oval(tx, ty, 4, 4, gold)
+      g.oval(tx, ty, 2, 2, '#dc2626')
+      g.px(tx - 1, ty - 1, '#fecaca')
+      g.px(tx, ty - 5, goldHi)
+      g.px(tx - 4, ty - 3, goldHi)
+      g.px(tx + 4, ty - 3, goldHi)
+      vfx.px(tx, ty - 6, '#fef08a')
     } else {
-      // Arcanist Amethyst Crystal Staff (or weapon skin color)
-      const orbCol = skinDef ? effColor : jobId === 'mage' ? '#a855f7' : effColor
-      const orbHi = skinDef ? bladeHi : jobId === 'mage' ? '#f0abfc' : bladeHi
-      g.px(tx - 1, ty + 2, gold)
-      g.px(tx + 1, ty + 2, gold)
-      g.rect(tx - 1, ty - 2, 3, 4, orbCol)
-      g.px(tx, ty - 3, orbHi)
+      const orbCol = skinDef ? effColor : jobId === 'mage' ? '#9333ea' : effColor
+      const orbHi = skinDef ? bladeHi : jobId === 'mage' ? '#e879f9' : bladeHi
+      g.line(tx - 3, ty + 3, tx + 3, ty + 3, gold, 1)
+      g.oval(tx, ty - 1, 3, 4, gold)
+      g.oval(tx, ty - 1, 2, 3, orbCol)
+      g.px(tx - 1, ty - 2, orbHi)
       g.px(tx, ty - 1, '#ffffff')
-    }
-    if (pose.showSlash) {
-      vfx.px(tx + 2, ty - 3, bladeHi)
-      vfx.px(tx - 3, ty - 2, '#ffffff')
-      vfx.px(tx + 3, ty + 1, effColor)
+      if (jobId === 'mage' || skinDef) {
+        vfx.px(tx + 3, ty - 4, orbHi)
+        vfx.px(tx - 3, ty - 4, '#ffffff')
+      }
     }
     return
   }
 
-  // Sword / Dagger / Stick
-  const len = weapon === 'dagger' ? 8 : jobId === 'swordsman' ? 14 : 11
-  const thick = jobId === 'swordsman' && weapon === 'sword' ? 2 : 1
-  const ang = sideView ? pose.weaponAngle : isUp ? -1.35 : pose.showSlash ? pose.weaponAngle : -0.95
+  // 7. Sword / Katana / Dagger / Ritual Blade (Wayfarer, Shinkage, Nightveil, Grimcaller, Pawchemist)
+  const isKatana = jobId === 'kensei'
+  const len = weapon === 'dagger' ? 11 : isKatana ? 21 : 17
+  const thick = weapon === 'dagger' ? 1 : 2
+  const ang = sideView
+    ? pose.weaponAngle
+    : isUp
+      ? -1.35
+      : pose.action === 'attack' || pose.action === 'skill'
+        ? pose.weaponAngle
+        : isKatana
+          ? 0.38
+          : 0.72
   const cos = Math.cos(ang)
   const sin = Math.sin(ang)
   const pxp = -sin
   const pyp = cos
 
-  const bladeCol = weapon === 'stick' && !skinDef ? '#9c6334' : skinDef ? effColor : '#cbd5e1'
-  const bHi = weapon === 'stick' && !skinDef ? '#d4a373' : skinDef ? bladeHi : '#f8fafc'
-  const bDark = weapon === 'stick' && !skinDef ? '#5c3618' : skinDef ? bladeDark : '#64748b'
+  const bladeCol = weapon === 'stick' && !skinDef && jobId !== 'novice' ? '#a16207' : skinDef ? effColor : '#cbd5e1'
+  const bHi = weapon === 'stick' && !skinDef && jobId !== 'novice' ? '#eab308' : skinDef ? bladeHi : '#ffffff'
+  const bDark = weapon === 'stick' && !skinDef && jobId !== 'novice' ? '#713f12' : skinDef ? bladeDark : '#64748b'
 
-  // Pommel & hilt
-  g.px(hx - cos * 2, hy - sin * 2, gold)
-  g.line(hx - cos, hy - sin, hx + cos, hy + sin, wood, 1)
-  if (weapon !== 'stick') {
-    g.line(hx + cos * 1.5 - pxp * 2, hy + sin * 1.5 - pyp * 2, hx + cos * 1.5 + pxp * 2, hy + sin * 1.5 + pyp * 2, gold, 1)
+  g.px(hx - cos * 3, hy - sin * 3, gold)
+  g.line(hx - cos * 2, hy - sin * 2, hx + cos * 2, hy + sin * 2, wood, 1)
+  if (weapon !== 'stick' || jobId === 'novice') {
+    g.line(
+      hx + cos * 2 - pxp * 3,
+      hy + sin * 2 - pyp * 3,
+      hx + cos * 2 + pxp * 3,
+      hy + sin * 2 + pyp * 3,
+      gold,
+      1,
+    )
   }
   const tipX = hx + cos * len
   const tipY = hy + sin * len
-  g.line(hx + cos * 2.5, hy + sin * 2.5, tipX, tipY, bDark, thick)
-  g.line(hx + cos * 3 + pxp * 0.5, hy + sin * 3 + pyp * 0.5, tipX - cos * 0.5 + pxp * 0.5, tipY - sin * 0.5 + pyp * 0.5, bladeCol, 1)
+  g.line(hx + cos * 3, hy + sin * 3, tipX, tipY, bDark, thick)
+  g.line(
+    hx + cos * 4 + pxp * 0.6,
+    hy + sin * 4 + pyp * 0.6,
+    tipX - cos * 0.5 + pxp * 0.6,
+    tipY - sin * 0.5 + pyp * 0.6,
+    bladeCol,
+    1,
+  )
   g.px(tipX, tipY, bHi)
   if (skinDef) {
     vfx.px(tipX + cos, tipY + sin, bladeHi)
-  }
-
-  if (pose.showSlash && sideView) {
-    const slashCol = skinDef ? effColor : jobId === 'novice' ? '#38bdf8' : jobId === 'swordsman' ? '#fb7185' : '#fef08a'
-    const arcX = hx + 5
-    const arcY = hy - 1
-    if (pose.slashPhase === 1 || pose.slashPhase === 2) {
-      vfx.line(arcX - 2, arcY - 6, arcX + 4, arcY, '#ffffff', 1)
-      vfx.line(arcX + 4, arcY, arcX, arcY + 7, slashCol, 2)
-      vfx.px(arcX + 5, arcY + 1, '#ffffff')
-    } else if (pose.slashPhase === 3) {
-      vfx.line(arcX + 2, arcY - 3, arcX + 1, arcY + 5, slashCol, 1)
-    }
+    vfx.px(hx + cos * (len * 0.6) - pxp * 2, hy + sin * (len * 0.6) - pyp * 2, '#ffffff')
   }
 }
 
@@ -715,24 +1341,15 @@ function drawAuraPixels(
   const c2 = def.accentColor
   const phase = (Math.abs(frame) + timeTick) % 6
 
-  // Crisp pixel aura ring under feet
-  for (let dx = -10; dx <= 10; dx++) {
-    const yOff = Math.abs(dx) > 7 ? -1 : 0
-    if ((dx + phase) % 2 === 0) {
-      vfx.px(cx + dx, footY + yOff, c1)
-    }
-    if (Math.abs(dx) <= 6 && (dx + phase) % 3 === 0) {
-      vfx.px(cx + dx, footY - 1, c2)
-    }
-  }
+  vfx.arcRing(cx, footY - 1, 17, 5, c1, c2)
+  vfx.arcRing(cx, footY - 1, 11, 3, c2)
 
-  // Rising elemental motes around silhouette
   const motes = [
-    { x: -11, y: -6 - (phase % 4), col: c1 },
-    { x: 11, y: -9 - ((phase + 2) % 4), col: c2 },
-    { x: -8, y: -18 - ((phase + 1) % 3), col: c2 },
-    { x: 9, y: -22 - ((phase + 3) % 3), col: c1 },
-    { x: 0, y: -33 - (phase % 2), col: c2 },
+    { x: -17, y: -9 - (phase % 7), col: c1 },
+    { x: 17, y: -13 - ((phase + 2) % 7), col: c2 },
+    { x: -13, y: -27 - ((phase + 1) % 6), col: c2 },
+    { x: 14, y: -33 - ((phase + 3) % 6), col: c1 },
+    { x: 0, y: -52 - (phase % 4), col: c2 },
   ]
   for (const m of motes) {
     vfx.px(cx + m.x, footY + m.y, m.col)
@@ -759,43 +1376,42 @@ function drawPixelWings(
   const c1 = def.primaryColor
   const c2 = def.secondaryColor
   const c3 = def.accentColor
-  const flap = (pose.frameIdx + timeTick) % 3 === 1 ? -1 : (pose.frameIdx + timeTick) % 3 === 2 ? 1 : 0
+  const flap = (pose.frameIdx + timeTick) % 3 === 1 ? -2 : (pose.frameIdx + timeTick) % 3 === 2 ? 2 : 0
   const isBat =
     wingId.includes('1fae0274') || wingId.includes('335ad49b') || wingId.includes('15fe84b6') || wingId.includes('9e601d3b')
   const isButterfly = wingId.includes('ea1b38fb') || wingId.includes('a7582c8d')
   const isHolo = wingId.includes('3dca4370') || wingId.includes('ead9dfe5') || wingId.includes('af7f9121')
 
   const drawWingSide = (sx: -1 | 1) => {
-    const ax = sideView ? cx - 4 : cx + sx * 5
-    const ay = torsoY + 3
+    const ax = sideView ? cx - 6 : cx + sx * 8
+    const ay = torsoY + 4
 
     if (isBat) {
-      g.line(ax, ay, ax + sx * 6, ay - 6 + flap, c2, 2)
-      g.line(ax + sx * 6, ay - 6 + flap, ax + sx * 12, ay - 2 + flap, c1, 2)
-      g.line(ax + sx * 2, ay + 2, ax + sx * 9, ay + 4 + flap, c1, 2)
-      g.line(ax + sx * 1, ay + 4, ax + sx * 6, ay + 6 + flap, c2, 1)
-      g.px(ax + sx * 6, ay - 7 + flap, c3)
-      g.px(ax + sx * 12, ay - 3 + flap, c3)
+      g.line(ax, ay, ax + sx * 9, ay - 9 + flap, c2, 3)
+      g.line(ax + sx * 9, ay - 9 + flap, ax + sx * 19, ay - 3 + flap, c1, 2)
+      g.line(ax + sx * 3, ay + 3, ax + sx * 14, ay + 6 + flap, c1, 2)
+      g.line(ax + sx * 2, ay + 6, ax + sx * 9, ay + 9 + flap, c2, 2)
+      g.px(ax + sx * 9, ay - 10 + flap, c3)
+      g.px(ax + sx * 19, ay - 4 + flap, c3)
     } else if (isButterfly) {
-      g.rect(ax + (sx > 0 ? 1 : -9), ay - 6 + flap, 9, 6, c1)
-      g.rect(ax + (sx > 0 ? 2 : -7), ay - 4 + flap, 6, 3, c3)
-      g.rect(ax + (sx > 0 ? 1 : -7), ay + 1 + flap, 7, 5, c2)
-      g.px(ax + sx * 6, ay - 5 + flap, '#ffffff')
+      g.oval(ax + sx * 8, ay - 5 + flap, 7, 5, c1)
+      g.oval(ax + sx * 8, ay - 5 + flap, 4, 3, c3)
+      g.oval(ax + sx * 6, ay + 4 + flap, 5, 4, c2)
+      g.px(ax + sx * 10, ay - 7 + flap, '#ffffff')
     } else if (isHolo) {
-      vfx.line(ax, ay, ax + sx * 11, ay - 7 + flap, c1, 2)
-      vfx.line(ax + sx * 2, ay + 2, ax + sx * 12, ay - 1 + flap, c3, 1)
-      vfx.line(ax + sx * 2, ay + 4, ax + sx * 9, ay + 4 + flap, c2, 1)
-      vfx.px(ax + sx * 12, ay - 7 + flap, '#ffffff')
+      vfx.line(ax, ay, ax + sx * 17, ay - 11 + flap, c1, 2)
+      vfx.line(ax + sx * 3, ay + 3, ax + sx * 19, ay - 2 + flap, c3, 2)
+      vfx.line(ax + sx * 3, ay + 6, ax + sx * 14, ay + 6 + flap, c2, 2)
+      vfx.px(ax + sx * 18, ay - 11 + flap, '#ffffff')
     } else {
-      // Feathered Angel / Phoenix / Seraph / Crystal Wings
-      g.line(ax, ay, ax + sx * 7, ay - 7 + flap, c1, 2)
-      g.line(ax + sx * 7, ay - 7 + flap, ax + sx * 13, ay - 3 + flap, c3, 2)
-      g.line(ax + sx * 1, ay + 2, ax + sx * 11, ay + 1 + flap, c1, 2)
-      g.line(ax + sx * 2, ay + 4, ax + sx * 8, ay + 5 + flap, c2, 2)
-      g.px(ax + sx * 13, ay - 4 + flap, '#ffffff')
+      g.line(ax, ay, ax + sx * 10, ay - 10 + flap, c1, 3)
+      g.line(ax + sx * 10, ay - 10 + flap, ax + sx * 20, ay - 4 + flap, c3, 2)
+      g.line(ax + sx * 2, ay + 3, ax + sx * 17, ay + 2 + flap, c1, 3)
+      g.line(ax + sx * 3, ay + 6, ax + sx * 13, ay + 8 + flap, c2, 2)
+      g.px(ax + sx * 20, ay - 5 + flap, '#ffffff')
       if (wingId === 'wing_anim_inferno_phoenix' || wingId.includes('45947e7e')) {
-        vfx.px(ax + sx * 14, ay - 4 + flap, c3)
-        vfx.px(ax + sx * 11, ay + 3 + flap, c1)
+        vfx.px(ax + sx * 21, ay - 5 + flap, c3)
+        vfx.px(ax + sx * 17, ay + 5 + flap, c1)
       }
     }
   }
@@ -807,9 +1423,8 @@ function drawPixelWings(
     drawWingSide(1)
   }
   if (isUp) {
-    // Wing clasp on back
-    g.rect(cx - 2, torsoY + 2, 5, 3, c2)
-    g.px(cx, torsoY + 3, c3)
+    g.rect(cx - 3, torsoY + 3, 7, 4, c2)
+    g.px(cx, torsoY + 4, c3)
   }
 }
 
@@ -828,56 +1443,53 @@ function drawBackFashion(
   if (!def) return
 
   if (backId === 'back_astral_ring') {
-    for (let a = 0; a < 8; a++) {
-      const ang = (a / 8) * Math.PI * 2 + sway * 0.15
-      const rx = Math.round(cx + Math.cos(ang) * (sideView ? 6 : 11))
-      const ry = Math.round(torsoY + 2 + Math.sin(ang) * 10)
-      vfx.px(rx, ry, a % 2 === 0 ? def.primaryColor : def.accentColor)
+    for (let a = 0; a < 10; a++) {
+      const ang = (a / 10) * Math.PI * 2 + sway * 0.12
+      const rx = Math.round(cx + Math.cos(ang) * (sideView ? 9 : 18))
+      const ry = Math.round(torsoY + 3 + Math.sin(ang) * 15)
+      vfx.rect(rx, ry, 2, 2, a % 2 === 0 ? def.primaryColor : def.accentColor)
     }
     return
   }
 
   if (backId === 'back_cherry_parasol') {
-    const px = sideView ? cx - 6 : cx - 8
-    const py = torsoY - 7
-    g.line(px, py, cx + 4, torsoY + 10, '#78350f', 1)
-    g.rect(px - 4, py - 2, 11, 4, def.primaryColor)
-    g.rect(px - 3, py - 3, 9, 2, '#fbcfe8')
-    g.px(px + 1, py - 4, def.accentColor)
+    const px = sideView ? cx - 9 : cx - 12
+    const py = torsoY - 11
+    g.line(px, py, cx + 6, torsoY + 14, '#78350f', 2)
+    g.oval(px + 1, py - 2, 8, 4, def.primaryColor)
+    g.oval(px + 1, py - 3, 6, 2, '#fbcfe8')
+    g.px(px + 1, py - 6, def.accentColor)
     return
   }
 
   if (backId === 'back_explorer_pack') {
     if (sideView) {
-      g.rect(cx - 7, torsoY + 1, 5, 8, def.primaryColor)
-      g.rect(cx - 7, torsoY - 1, 5, 2, '#e7dec8')
-      g.px(cx - 5, torsoY + 4, def.accentColor)
+      g.plate(cx - 11, torsoY + 1, 7, 12, def.primaryColor)
+      g.rect(cx - 11, torsoY - 2, 7, 3, '#e7dec8')
+      g.px(cx - 8, torsoY + 6, def.accentColor)
     } else if (isUp) {
-      g.rect(cx - 4, torsoY + 1, 9, 9, def.primaryColor)
-      g.rect(cx - 5, torsoY - 1, 11, 2, '#e7dec8')
-      g.rect(cx - 4, torsoY + 1, 9, 3, shadePx(def.primaryColor, 0.2))
-      g.px(cx - 2, torsoY + 4, '#fbbf24')
-      g.px(cx + 2, torsoY + 4, '#fbbf24')
+      g.plate(cx - 6, torsoY + 1, 13, 13, def.primaryColor)
+      g.rect(cx - 7, torsoY - 2, 15, 3, '#e7dec8')
+      g.px(cx - 3, torsoY + 6, '#fbbf24')
+      g.px(cx + 3, torsoY + 6, '#fbbf24')
     }
     return
   }
 
-  // Cape (crimson / demon)
   const c1 = def.primaryColor
   const c2 = def.secondaryColor
   const trim = def.accentColor
   if (sideView) {
-    g.line(cx - 3, torsoY + 1, cx - 8 + Math.round(sway * 0.5), torsoY + 13, c1, 3)
-    g.line(cx - 4, torsoY + 2, cx - 8 + Math.round(sway * 0.5), torsoY + 14, c2, 2)
-    g.px(cx - 8 + Math.round(sway * 0.5), torsoY + 14, trim)
+    g.line(cx - 4, torsoY + 2, cx - 13 + Math.round(sway * 0.6), torsoY + 21, c1, 3)
+    g.line(cx - 6, torsoY + 3, cx - 14 + Math.round(sway * 0.6), torsoY + 22, c2, 2)
+    g.px(cx - 14 + Math.round(sway * 0.6), torsoY + 22, trim)
   } else if (isUp) {
-    g.rect(cx - 6, torsoY + 1, 13, 13, c1)
-    g.rect(cx - 5, torsoY + 2, 11, 11, c2)
-    g.rect(cx - 4, torsoY + 1, 9, 1, trim)
-    g.rect(cx - 6, torsoY + 13, 13, 1, trim)
+    g.plate(cx - 9, torsoY + 1, 19, 21, c1, shadePx(c1, 0.2), c2)
+    g.rect(cx - 6, torsoY + 1, 13, 2, trim)
+    g.rect(cx - 9, torsoY + 20, 19, 2, trim)
   } else {
-    g.rect(cx - 7, torsoY + 2, 2, 12, c2)
-    g.rect(cx + 6, torsoY + 2, 2, 12, c2)
+    g.rect(cx - 11, torsoY + 3, 3, 19, c2)
+    g.rect(cx + 9, torsoY + 3, 3, 19, c2)
   }
 }
 
@@ -888,79 +1500,81 @@ function drawLegsAndBoots(
   footY: number,
   sideView: boolean,
   isUp: boolean,
+  jobId: string,
   pal: HeroPalette,
   pose: HeroPoseFrame,
   loadout?: FashionLoadoutInput | null,
 ): void {
   const pantsId = loadout?.pants
   const shoesId = loadout?.shoes
-  const isHakama = pantsId === 'pants_celestial_hakama'
-  const isKnightGreaves = pantsId === 'pants_knight_greaves'
-  const isShadowCargo = pantsId === 'pants_shadow_cargo'
+  const isHakama = pantsId === 'pants_celestial_hakama' || (!pantsId && jobId === 'kensei')
+  const isKnightGreaves = pantsId === 'pants_knight_greaves' || (!pantsId && (jobId === 'swordsman' || jobId === 'templar' || jobId === 'novice'))
+  const isShadowCargo = pantsId === 'pants_shadow_cargo' || (!pantsId && (jobId === 'thief' || jobId === 'iron_fist'))
 
-  const drawSingleBoot = (bx: number, by: number, wideDir: number) => {
-    // Boot cuff
-    g.rect(bx - 1, by - 4, 4, 2, pal.bootHi)
-    // Boot body
-    g.rect(bx - 1, by - 2, 4, 2, pal.boot)
-    g.px(bx + wideDir, by - 1, pal.boot)
-    // Grounded dark sole
-    g.rect(bx - 1, by, 4 + (wideDir !== 0 ? 1 : 0), 1, pal.bootDark)
+  const drawBoot = (bx: number, by: number, dirSign: number) => {
+    // 7px sculpted MMORPG greave/boot with cuff, knee-guard, and dark sole
+    g.plate(bx - 2, by - 6, 6, 3, pal.bootHi, shadePx(pal.bootHi, 0.2), pal.boot)
+    g.plate(bx - 2, by - 3, 6, 3, pal.boot, pal.bootHi, pal.bootDark)
+    if (dirSign !== 0) {
+      g.rect(bx + 3 * dirSign, by - 2, 2, 2, pal.boot)
+    }
+    g.rect(bx - 2, by, 6 + (dirSign !== 0 ? 2 : 0), 1, pal.bootDark)
+    if (isKnightGreaves) {
+      g.px(bx + 1, by - 5, '#eab308')
+    }
     if (shoesId === 'shoes_winged_hermes') {
-      g.px(bx - 2, by - 3, '#ffffff')
-      g.px(bx - 2, by - 4, '#bae6fd')
+      g.px(bx - 3, by - 4, '#ffffff')
+      g.px(bx - 3, by - 5, '#bae6fd')
     } else if (shoesId === 'shoes_royal_greaves') {
-      g.px(bx, by - 3, '#ffffff')
+      g.px(bx + 1, by - 4, '#ffffff')
     }
   }
 
   if (sideView) {
-    const backX = cx - 2 + pose.legAX
+    const backX = cx - 3 + pose.legAX
     const backY = footY - pose.legALift
-    const frontX = cx + 2 + pose.legBX
+    const frontX = cx + 3 + pose.legBX
     const frontY = footY - pose.legBLift
 
-    // Back leg
-    g.line(cx - 1, hipY, backX, backY - 4, pal.legsDark, isHakama ? 3 : 2)
-    drawSingleBoot(backX - 1, backY, 1)
+    g.line(cx - 1, hipY, backX, backY - 6, pal.legsDark, isHakama ? 4 : 3)
+    drawBoot(backX - 1, backY, 1)
 
-    // Front leg
-    g.line(cx + 1, hipY, frontX, frontY - 4, pal.legs, isHakama ? 3 : 2)
-    g.px(frontX, hipY + 2, pal.legsHi)
-    if (isKnightGreaves) g.px(frontX + 1, hipY + 2, '#fbbf24')
-    if (isShadowCargo) g.px(frontX, hipY + 3, '#f43f5e')
-    drawSingleBoot(frontX - 1, frontY, 1)
+    g.line(cx + 1, hipY, frontX, frontY - 6, pal.legs, isHakama ? 4 : 3)
+    g.rect(frontX - 1, hipY + 2, 3, 3, pal.legsHi)
+    if (isKnightGreaves) g.rect(frontX, hipY + 3, 2, 2, '#eab308')
+    if (isShadowCargo) g.px(frontX, hipY + 3, '#ef4444')
+    drawBoot(frontX - 1, frontY, 1)
     return
   }
 
-  // Front or Back view (wide athletic stance!)
-  const lx = cx - 3
-  const rx = cx + 2
+  const lx = cx - 5
+  const rx = cx + 3
   const ly = footY - pose.legALift
   const ry = footY - pose.legBLift
+  const legW = isHakama ? 6 : 4
 
-  const legW = isHakama ? 4 : 3
-  g.rect(lx - (isHakama ? 1 : 0), hipY, legW, Math.max(3, ly - hipY - 3), pal.legsDark)
-  g.rect(lx, hipY + 1, 2, Math.max(2, ly - hipY - 4), pal.legs)
-
-  g.rect(rx, hipY, legW, Math.max(3, ry - hipY - 3), pal.legsDark)
-  g.rect(rx, hipY + 1, 2, Math.max(2, ry - hipY - 4), pal.legs)
+  g.plate(lx - (isHakama ? 1 : 0), hipY, legW, Math.max(3, ly - hipY - 5), pal.legsDark, pal.legs, pal.legsDark)
+  g.plate(rx, hipY, legW, Math.max(3, ry - hipY - 5), pal.legsDark, pal.legs, pal.legsDark)
 
   if (!isUp) {
-    g.px(lx + 1, hipY + 2, isKnightGreaves ? '#fbbf24' : pal.legsHi)
-    g.px(rx + 1, hipY + 2, isKnightGreaves ? '#fbbf24' : pal.legsHi)
+    if (isKnightGreaves) {
+      g.rect(lx, hipY + 2, 3, 2, '#94a3b8')
+      g.px(lx + 1, hipY + 2, '#fef08a')
+      g.rect(rx + 1, hipY + 2, 3, 2, '#94a3b8')
+      g.px(rx + 2, hipY + 2, '#fef08a')
+    }
     if (isShadowCargo) {
-      g.rect(lx, hipY + 3, 3, 1, '#f43f5e')
-      g.rect(rx, hipY + 3, 3, 1, '#f43f5e')
+      g.rect(lx, hipY + 3, 4, 1, '#ef4444')
+      g.rect(rx, hipY + 3, 4, 1, '#ef4444')
     }
     if (isHakama) {
-      g.px(lx, ly - 5, '#67e8f9')
-      g.px(rx + 2, ry - 5, '#67e8f9')
+      g.rect(lx, ly - 7, 5, 1, '#f8fafc')
+      g.rect(rx, ry - 7, 5, 1, '#f8fafc')
     }
   }
 
-  drawSingleBoot(lx, ly, 0)
-  drawSingleBoot(rx, ry, 0)
+  drawBoot(lx, ly, 0)
+  drawBoot(rx, ry, 0)
 }
 
 function drawTorsoAndArmor(
@@ -978,7 +1592,6 @@ function drawTorsoAndArmor(
   const hasCostume = Boolean(costumeId && getFashionItemDef(costumeId))
 
   if (hasCostume && costumeId) {
-    // Fashion Costume overrides armor silhouette!
     const isRobe =
       costumeId === 'costume_starlight_mage' ||
       costumeId === 'costume_sakura_kimono' ||
@@ -995,272 +1608,366 @@ function drawTorsoAndArmor(
     const isSanta = costumeId === 'costume_santa_claus'
 
     if (sideView) {
-      g.rect(cx - 4, torsoY, 9, 10, pal.body)
-      g.rect(cx - 4, torsoY, 2, 10, pal.bodyDark)
-      g.rect(cx + 2, torsoY + 1, 3, 4, pal.bodyHi)
-      g.rect(cx - 4, torsoY + 7, 9, 2, '#451a03')
-      g.px(cx + 2, torsoY + 7, '#fbbf24')
+      g.plate(cx - 6, torsoY, 13, 15, pal.body, pal.bodyHi, pal.bodyDark)
+      g.rect(cx - 6, torsoY + 11, 13, 2, '#451a03')
+      g.rect(cx + 2, torsoY + 11, 3, 2, '#fbbf24')
       if (isRobe) {
-        g.rect(cx - 5, torsoY + 8, 10, 6, pal.bodyDark)
-        g.rect(cx - 3, torsoY + 8, 7, 6, pal.body)
-        g.rect(cx + 2, torsoY + 8, 2, 6, pal.accent)
+        g.plate(cx - 7, torsoY + 12, 15, 8, pal.bodyDark, pal.body, pal.bodyDark)
+        g.rect(cx + 3, torsoY + 12, 3, 8, pal.accent)
       } else {
-        g.rect(cx - 4, torsoY + 8, 9, 3, pal.bodyDark)
+        g.rect(cx - 6, torsoY + 13, 13, 4, pal.bodyDark)
       }
       if (isArmored) {
-        g.rect(cx - 2, torsoY, 6, 3, pal.bodyHi)
-        g.px(cx + 2, torsoY, pal.accent)
+        g.plate(cx - 3, torsoY - 1, 9, 5, pal.bodyHi, '#ffffff', pal.bodyDark)
+        g.px(cx + 3, torsoY, pal.accent)
       }
       if (isNeko || isBunny) {
-        // Cute tail
         const tailCol = isBunny ? '#f8fafc' : pal.body
-        g.line(cx - 4, torsoY + 8, cx - 8, torsoY + (isNeko ? 4 : 7), tailCol, isBunny ? 2 : 1)
+        g.line(cx - 6, torsoY + 12, cx - 12, torsoY + (isNeko ? 6 : 10), tailCol, isBunny ? 3 : 2)
       }
       if (isSanta) {
-        g.rect(cx - 4, torsoY, 9, 2, '#f8fafc')
-        g.rect(cx - 4, torsoY + 9, 9, 2, '#f8fafc')
+        g.rect(cx - 6, torsoY, 13, 3, '#f8fafc')
+        g.rect(cx - 6, torsoY + 14, 13, 3, '#f8fafc')
       }
       return
     }
 
-    // Front / Back fashion costume
-    g.rect(cx - 5, torsoY, 11, 10, pal.body)
-    g.rect(cx - 5, torsoY + 1, 2, 9, pal.bodyDark)
-    g.rect(cx + 4, torsoY + 1, 2, 9, pal.bodyDark)
-    g.rect(cx - 3, torsoY + 1, 7, 4, pal.bodyHi)
-
+    g.plate(cx - 8, torsoY, 17, 15, pal.body, pal.bodyHi, pal.bodyDark)
     if (!isUp) {
       if (isAcademy) {
-        g.rect(cx - 2, torsoY, 5, 3, '#f8fafc')
-        g.rect(cx, torsoY + 1, 1, 5, '#e11d48') // red tie
+        g.rect(cx - 3, torsoY, 7, 4, '#f8fafc')
+        g.rect(cx, torsoY + 1, 1, 7, '#e11d48')
       } else if (isSanta) {
-        g.rect(cx - 4, torsoY, 9, 2, '#f8fafc')
-        g.rect(cx, torsoY + 2, 1, 6, '#f8fafc')
+        g.rect(cx - 6, torsoY, 13, 3, '#f8fafc')
+        g.rect(cx - 1, torsoY + 3, 3, 9, '#f8fafc')
       } else if (isNeko) {
-        g.px(cx, torsoY + 2, '#fbbf24') // gold cat bell!
-        g.px(cx - 1, torsoY + 1, '#fef08a')
+        g.rect(cx - 1, torsoY + 3, 3, 2, '#fbbf24')
+        g.px(cx, torsoY + 2, '#fef08a')
       } else if (isBunny) {
-        g.rect(cx - 2, torsoY + 1, 5, 2, pal.accent) // bowtie
+        g.rect(cx - 3, torsoY + 1, 7, 3, pal.accent)
       } else {
-        g.rect(cx - 2, torsoY, 5, 2, pal.accent)
-        g.px(cx, torsoY + 3, pal.accent)
+        g.rect(cx - 3, torsoY, 7, 3, pal.accent)
+        g.rect(cx - 1, torsoY + 4, 3, 2, pal.accentHi)
       }
     }
-
-    // Waist sash / belt
-    g.rect(cx - 5, torsoY + 7, 11, 2, isRobe ? pal.accent : '#451a03')
-    g.rect(cx - 1, torsoY + 7, 3, 2, '#fbbf24')
-
+    g.rect(cx - 8, torsoY + 11, 17, 2, isRobe ? pal.accent : '#451a03')
+    g.rect(cx - 2, torsoY + 11, 5, 2, '#fbbf24')
     if (isArmored) {
-      // Fashion shoulder pauldrons
-      g.rect(cx - 7, torsoY, 3, 3, pal.bodyHi)
-      g.rect(cx + 5, torsoY, 3, 3, pal.bodyHi)
-      g.px(cx - 6, torsoY, pal.accent)
-      g.px(cx + 6, torsoY, pal.accent)
+      g.plate(cx - 11, torsoY, 5, 5, pal.bodyHi, '#ffffff', pal.bodyDark)
+      g.plate(cx + 7, torsoY, 5, 5, pal.bodyHi, '#ffffff', pal.bodyDark)
+      g.px(cx - 9, torsoY + 1, pal.accent)
+      g.px(cx + 9, torsoY + 1, pal.accent)
     }
-
     if (isRobe) {
-      g.rect(cx - 5, torsoY + 9, 11, 5, pal.bodyDark)
-      g.rect(cx - 4, torsoY + 9, 9, 4, pal.body)
-      g.rect(cx - 1, torsoY + 9, 3, 5, pal.accent)
+      g.plate(cx - 8, torsoY + 13, 17, 8, pal.bodyDark, pal.body, pal.bodyDark)
+      g.rect(cx - 2, torsoY + 13, 5, 8, pal.accent)
     } else {
-      g.rect(cx - 5, torsoY + 9, 11, 2, pal.bodyDark)
-      if (isSanta) g.rect(cx - 5, torsoY + 10, 11, 1, '#f8fafc')
+      g.rect(cx - 8, torsoY + 13, 17, 3, pal.bodyDark)
+      if (isSanta) g.rect(cx - 8, torsoY + 15, 17, 2, '#f8fafc')
     }
     return
   }
 
-  // Class-specific bespoke torso designs (Batch 1: 5 signature classes + clean base rig for others)
+  // ---- BESPOKE HIGH-DETAIL 72x72 ARMOR / ROBES FOR ALL 15 CLASSES ----
   if (sideView) {
-    // Class Side Torso
+    if (jobId === 'iron_fist') {
+      // Titanfist: Muscular bare chest + diagonal strap + crimson martial sash + tail
+      g.plate(cx - 6, torsoY, 12, 12, pal.skin, pal.skinHi, pal.skinDark)
+      g.rect(cx + 1, torsoY + 3, 4, 3, pal.skinHi) // chest muscle
+      g.px(cx + 2, torsoY + 7, pal.skinDark)
+      g.line(cx - 4, torsoY, cx + 4, torsoY + 9, '#5c3419', 2)
+      g.rect(cx - 6, torsoY + 11, 13, 3, '#dc2626')
+      g.rect(cx + 1, torsoY + 11, 3, 3, '#fbbf24')
+      g.line(cx - 6, torsoY + 13, cx - 10 + pose.sway, torsoY + 21, '#b91c1c', 2)
+      return
+    }
+
+    // Standard side-view base torso
+    g.plate(cx - 6, torsoY, 13, 15, pal.body, pal.bodyHi, pal.bodyDark)
     if (jobId === 'novice') {
-      // Slate-blue tunic + red scarf + diagonal strap + hip pouch
-      g.rect(cx - 4, torsoY, 9, 10, pal.body)
-      g.rect(cx - 4, torsoY, 2, 10, pal.bodyDark)
-      g.rect(cx + 1, torsoY + 1, 3, 4, pal.bodyHi)
-      g.rect(cx - 4, torsoY, 9, 2, '#dc2626') // red scarf wrap
-      g.line(cx - 3, torsoY + 2, cx + 3, torsoY + 7, '#784421', 1) // leather strap
-      g.rect(cx - 4, torsoY + 7, 9, 1, '#5c3419')
-      g.px(cx + 2, torsoY + 7, '#fbbf24')
-      g.rect(cx - 4, torsoY + 8, 9, 3, pal.bodyDark)
-      // Hip pouch
-      g.rect(cx - 3, torsoY + 7, 3, 3, '#92400e')
-      g.px(cx - 2, torsoY + 8, '#fbbf24')
+      // Wayfarer: Crimson scarf + gunmetal steel breastplate + red sash
+      g.rect(cx - 6, torsoY - 1, 13, 4, '#dc2626')
+      g.rect(cx - 5, torsoY + 2, 9, 2, '#991b1b')
+      g.plate(cx - 3, torsoY + 3, 8, 7, '#64748b', '#cbd5e1', '#334155')
+      g.rect(cx - 6, torsoY + 11, 13, 2, '#78350f')
+      g.rect(cx - 5, torsoY + 13, 11, 4, '#991b1b')
     } else if (jobId === 'swordsman') {
-      // Fur-trimmed heavy steel armor + crimson tabard
-      g.rect(cx - 4, torsoY, 9, 10, '#94a3b8')
-      g.rect(cx - 4, torsoY, 2, 10, '#475569')
-      g.rect(cx + 1, torsoY + 2, 4, 4, '#e2e8f0') // steel chest highlight
-      g.rect(cx - 4, torsoY, 8, 2, '#f8fafc') // fur collar
-      g.rect(cx - 2, torsoY + 1, 5, 3, '#cbd5e1') // shoulder pauldron
-      g.rect(cx - 4, torsoY + 6, 9, 2, '#78350f')
-      g.rect(cx - 3, torsoY + 8, 8, 4, '#b91c1c') // red tabard
+      // Vanguard: Wolf-fur shoulder mantle + silver/gold plate + white tabard
+      g.plate(cx - 7, torsoY - 2, 14, 5, '#e2e8f0', '#ffffff', '#94a3b8')
+      g.plate(cx - 2, torsoY + 2, 7, 7, '#94a3b8', '#ffffff', '#475569')
+      g.rect(cx - 1, torsoY + 3, 5, 1, '#eab308')
+      g.rect(cx - 6, torsoY + 10, 13, 2, '#78350f')
+      g.rect(cx - 4, torsoY + 12, 10, 7, '#f8fafc')
+      g.rect(cx + 1, torsoY + 12, 3, 7, '#eab308')
     } else if (jobId === 'mage') {
-      // Indigo/purple rune robe + gold shoulder mantle + spellbook
-      g.rect(cx - 4, torsoY, 9, 10, '#4c1d95')
-      g.rect(cx - 4, torsoY, 2, 10, '#2e1065')
-      g.rect(cx + 1, torsoY + 2, 4, 4, '#6d28d9')
-      g.rect(cx - 3, torsoY, 7, 2, '#f59e0b') // gold mantle
-      g.rect(cx - 5, torsoY + 8, 10, 6, '#312e81')
-      g.rect(cx - 3, torsoY + 8, 7, 6, '#4338ca')
-      g.rect(cx + 2, torsoY + 8, 2, 6, '#f59e0b')
-      // Spellbook at hip
-      g.rect(cx - 3, torsoY + 6, 4, 4, '#92400e')
-      g.px(cx - 1, torsoY + 7, '#c084fc')
+      // Arcanist: High upturned collar + violet/gold long split robe
+      g.rect(cx - 7, torsoY - 3, 6, 4, '#312e81')
+      g.rect(cx - 6, torsoY, 13, 3, '#eab308')
+      g.plate(cx - 7, torsoY + 12, 15, 10, '#312e81', '#6d28d9', '#1e1b4b')
+      g.rect(cx + 3, torsoY + 12, 3, 10, '#eab308')
     } else if (jobId === 'archer') {
-      // Studded leather brigandine + forest cloak collar
-      g.rect(cx - 4, torsoY, 9, 10, '#7c4a26')
-      g.rect(cx - 4, torsoY, 2, 10, '#4a2b13')
-      g.rect(cx - 3, torsoY, 7, 2, '#15803d') // hood mantle
-      g.px(cx + 2, torsoY + 3, '#d97706') // leather stud
-      g.px(cx + 2, torsoY + 5, '#d97706')
-      g.rect(cx - 4, torsoY + 7, 9, 1, '#451a03')
-      g.rect(cx - 4, torsoY + 8, 9, 3, '#166534')
+      // Windstalker: Forest-emerald mantle + leaf-gold clasps + brown leather jerkin
+      g.plate(cx - 6, torsoY, 12, 4, '#15803d', '#22c55e', '#14532d')
+      g.plate(cx - 5, torsoY + 4, 10, 8, '#6b4423', '#925e32', '#452b16')
+      g.rect(cx - 6, torsoY + 11, 12, 2, '#451a03')
+      g.rect(cx - 5, torsoY + 13, 11, 5, '#166534')
     } else if (jobId === 'cleric') {
-      // White & sky-blue sun vestment robe
-      g.rect(cx - 4, torsoY, 9, 10, '#f8fafc')
-      g.rect(cx - 4, torsoY, 2, 10, '#cbd5e1')
-      g.rect(cx - 3, torsoY, 7, 2, '#38bdf8') // sky-blue shoulder drape
-      g.rect(cx + 1, torsoY + 2, 3, 7, '#38bdf8')
-      g.rect(cx - 4, torsoY + 7, 9, 1, '#38bdf8')
-      g.rect(cx - 5, torsoY + 8, 10, 6, '#e2e8f0')
-      g.rect(cx - 3, torsoY + 8, 7, 6, '#f8fafc')
-      g.rect(cx + 2, torsoY + 8, 2, 6, '#fbbf24')
-    } else {
-      // Clean proportional Base Adventurer Rig for remaining 10 classes (until Batches 2 & 3)
-      g.rect(cx - 4, torsoY, 9, 10, pal.body)
-      g.rect(cx - 4, torsoY, 2, 10, pal.bodyDark)
-      g.rect(cx + 1, torsoY + 1, 3, 4, pal.bodyHi)
-      g.rect(cx - 3, torsoY, 7, 2, pal.accent)
-      g.rect(cx - 4, torsoY + 7, 9, 1, '#451a03')
-      g.px(cx + 2, torsoY + 7, '#fbbf24')
-      g.rect(cx - 4, torsoY + 8, 9, 3, pal.bodyDark)
+      // Luminary: Ivory/sky-blue cathedral vestments + golden filigree pauldrons
+      g.plate(cx - 6, torsoY - 1, 12, 5, '#fbbf24', '#fef08a', '#b45309')
+      g.plate(cx - 7, torsoY + 12, 15, 10, '#e0f2fe', '#ffffff', '#7dd3fc')
+      g.rect(cx + 3, torsoY + 12, 3, 10, '#38bdf8')
+    } else if (jobId === 'merchant') {
+      // Goldweaver: Ornate bronze-gold coat + medallion pauldron
+      g.oval(cx, torsoY + 3, 4, 4, '#eab308')
+      g.oval(cx, torsoY + 3, 2, 2, '#fef08a')
+      g.rect(cx - 6, torsoY + 11, 13, 2, '#451a03')
+      g.plate(cx - 7, torsoY + 13, 14, 7, '#92400e', '#d97706', '#451a03')
+    } else if (jobId === 'thief') {
+      // Nightveil: Red ninja scarf + dark stealth armor + silver buckles
+      g.rect(cx - 6, torsoY - 1, 13, 4, '#dc2626')
+      g.rect(cx - 6, torsoY + 10, 13, 2, '#334155')
+      g.px(cx + 3, torsoY + 10, '#cbd5e1')
+    } else if (jobId === 'kensei') {
+      // Shinkage: Red-white samurai haori + dark iron pauldron + red obi
+      g.plate(cx - 6, torsoY, 12, 11, '#f8fafc', '#ffffff', '#cbd5e1')
+      g.rect(cx - 2, torsoY + 1, 7, 8, '#dc2626')
+      g.plate(cx - 4, torsoY, 6, 4, '#1e293b', '#475569', '#0f172a')
+      g.rect(cx - 6, torsoY + 10, 13, 3, '#b91c1c')
+      g.rect(cx - 6, torsoY + 13, 13, 6, '#991b1b')
+    } else if (jobId === 'wicked_necromancer' || jobId === 'sinister') {
+      // Grimcaller / Dreadfang: Jagged tattered coat + skull/silver pauldrons
+      g.plate(cx - 5, torsoY, 9, 5, '#475569', '#cbd5e1', '#1e1b2e')
+      g.rect(cx - 7, torsoY + 12, 14, 8, pal.bodyDark)
+      for (let s = -6; s <= 4; s += 3) {
+        g.rect(cx + s, torsoY + 20, 2, 3, pal.capeDark)
+      }
+      g.px(cx + 3, torsoY + 6, '#a855f7')
+    } else if (jobId === 'the_king') {
+      // High Sovereign: Crimson & gold imperial cloak + gilded chest
+      g.rect(cx - 6, torsoY - 1, 13, 3, '#f8fafc')
+      g.plate(cx - 3, torsoY + 2, 9, 7, '#eab308', '#fef08a', '#92400e')
+      g.plate(cx - 7, torsoY + 12, 15, 10, '#991b1b', '#dc2626', '#450a0a')
+      g.rect(cx + 3, torsoY + 12, 3, 10, '#fbbf24')
+    } else if (jobId === 'templar') {
+      // Aegis Knight: Navy-blue & gold dragon-crested plate
+      g.plate(cx - 4, torsoY - 1, 9, 5, '#eab308', '#fef08a', '#92400e')
+      g.rect(cx - 6, torsoY + 11, 13, 2, '#eab308')
+      g.plate(cx - 6, torsoY + 13, 13, 7, '#1e3a8a', '#3b82f6', '#0f172a')
+    } else if (jobId === 'nekobaku') {
+      // Pawchemist: White lab coat open over brown vest + green vial strap
+      g.plate(cx - 5, torsoY + 1, 10, 10, '#784421', '#a16207', '#451a03')
+      g.line(cx - 4, torsoY + 1, cx + 4, torsoY + 9, '#451a03', 2)
+      g.px(cx, torsoY + 5, '#4ade80')
+      g.px(cx + 2, torsoY + 7, '#4ade80')
+      g.plate(cx - 7, torsoY + 11, 12, 9, '#f1f5f9', '#ffffff', '#94a3b8')
+    } else if (jobId === 'mamushi') {
+      // Venomblade: Dark shinobi coat + glowing lime accents
+      g.rect(cx - 6, torsoY + 2, 12, 2, '#4ade80')
+      g.plate(cx - 7, torsoY + 12, 14, 8, '#2e1f3d', '#4c1d95', '#18181b')
+      g.px(cx + 4, torsoY + 15, '#4ade80')
     }
     return
   }
 
-  // Front ('down') & Back ('up') Class Torso
-  if (jobId === 'novice') {
-    g.rect(cx - 5, torsoY, 11, 10, pal.body)
-    g.rect(cx - 5, torsoY + 1, 2, 9, pal.bodyDark)
-    g.rect(cx + 4, torsoY + 1, 2, 9, pal.bodyDark)
-    g.rect(cx - 3, torsoY + 2, 7, 4, pal.bodyHi)
-    // Crimson neck scarf
-    g.rect(cx - 4, torsoY, 9, 2, '#dc2626')
-    g.rect(cx - 2, torsoY + 2, 5, 1, '#b91c1c')
+  // ---- FRONT ('down') & BACK ('up') TORSO ----
+  if (jobId === 'iron_fist') {
+    // Titanfist: Muscular chest, abs, diagonal strap, flowing crimson waist sash
+    g.plate(cx - 8, torsoY, 17, 12, pal.skin, pal.skinHi, pal.skinDark)
     if (!isUp) {
-      // Crossbody leather strap + buckle
-      g.line(cx + 3, torsoY + 2, cx - 3, torsoY + 7, '#784421', 1)
-      g.px(cx + 1, torsoY + 4, '#cbd5e1')
+      g.rect(cx - 6, torsoY + 2, 5, 3, pal.skinHi)
+      g.rect(cx + 2, torsoY + 2, 5, 3, pal.skinHi)
+      g.rect(cx - 5, torsoY + 5, 11, 1, pal.skinDark)
+      g.rect(cx - 2, torsoY + 6, 5, 4, pal.skinDark)
+      g.rect(cx - 2, torsoY + 6, 2, 2, pal.skin)
+      g.rect(cx + 1, torsoY + 6, 2, 2, pal.skin)
     }
-    // Belt + gold buckle + hip pouch
-    g.rect(cx - 5, torsoY + 7, 11, 1, '#5c3419')
-    g.rect(cx - 1, torsoY + 7, 3, 1, '#fbbf24')
-    g.rect(cx - 5, torsoY + 8, 11, 3, pal.bodyDark)
-    g.rect(cx - 2, torsoY + 8, 5, 3, '#334155')
-    if (!isUp) {
-      g.rect(cx + 3, torsoY + 8, 3, 3, '#92400e') // waist pouch
-      g.px(cx + 4, torsoY + 9, '#fbbf24')
-    }
-  } else if (jobId === 'swordsman') {
-    // Heavy armor chest + fur mantle + steel pauldrons + red surcoat
-    g.rect(cx - 5, torsoY, 11, 10, '#94a3b8')
-    g.rect(cx - 5, torsoY + 1, 2, 9, '#475569')
-    g.rect(cx + 4, torsoY + 1, 2, 9, '#475569')
-    g.rect(cx - 3, torsoY + 2, 7, 3, '#e2e8f0')
-    // Wolf fur mantle at collar
-    g.rect(cx - 6, torsoY - 1, 13, 2, '#f8fafc')
-    g.rect(cx - 5, torsoY + 1, 11, 1, '#cbd5e1')
-    // Heavy steel pauldrons
-    g.rect(cx - 7, torsoY, 3, 4, '#cbd5e1')
-    g.rect(cx + 5, torsoY, 3, 4, '#cbd5e1')
-    g.px(cx - 6, torsoY + 1, '#ffffff')
-    g.px(cx + 6, torsoY + 1, '#ffffff')
-    // Crimson waist tabard
-    g.rect(cx - 5, torsoY + 6, 11, 1, '#78350f')
-    g.rect(cx - 1, torsoY + 6, 3, 1, '#fbbf24')
-    g.rect(cx - 3, torsoY + 7, 7, 5, '#b91c1c')
-    g.rect(cx - 2, torsoY + 8, 5, 3, '#dc2626')
-    g.rect(cx - 5, torsoY + 7, 2, 3, '#64748b') // tassets
-    g.rect(cx + 4, torsoY + 7, 2, 3, '#64748b')
-  } else if (jobId === 'mage') {
-    // Deep indigo & purple arcane robe + gold shoulder mantle + spellbook
-    g.rect(cx - 5, torsoY, 11, 10, '#4c1d95')
-    g.rect(cx - 5, torsoY + 1, 2, 9, '#2e1065')
-    g.rect(cx + 4, torsoY + 1, 2, 9, '#2e1065')
-    g.rect(cx - 3, torsoY + 2, 7, 4, '#6d28d9')
-    // Gold shoulder mantle + amethyst chest gem
-    g.rect(cx - 7, torsoY, 15, 2, '#f59e0b')
-    g.rect(cx - 6, torsoY + 1, 13, 1, '#fde047')
-    if (!isUp) {
-      g.px(cx, torsoY + 2, '#e879f9')
-      g.px(cx, torsoY + 3, '#a855f7')
-    }
-    // Belt + spellbook
-    g.rect(cx - 5, torsoY + 7, 11, 1, '#78350f')
-    g.rect(cx - 1, torsoY + 7, 3, 1, '#fbbf24')
-    // Flowing layered robe hem with gold trim
-    g.rect(cx - 5, torsoY + 8, 11, 6, '#312e81')
-    g.rect(cx - 4, torsoY + 8, 9, 5, '#4338ca')
-    g.rect(cx - 2, torsoY + 8, 5, 6, '#6d28d9')
-    g.rect(cx - 1, torsoY + 12, 3, 2, '#f59e0b')
-    if (!isUp) {
-      g.rect(cx + 3, torsoY + 7, 3, 4, '#92400e')
-      g.px(cx + 4, torsoY + 8, '#c084fc')
-    }
-  } else if (jobId === 'archer') {
-    // Studded leather jerkin over olive tunic + green ranger mantle
-    g.rect(cx - 5, torsoY, 11, 10, '#7c4a26')
-    g.rect(cx - 5, torsoY + 1, 2, 9, '#4a2b13')
-    g.rect(cx + 4, torsoY + 1, 2, 9, '#4a2b13')
-    g.rect(cx - 3, torsoY + 2, 7, 4, '#9a5f32')
-    // Forest green cloak clasp
-    g.rect(cx - 5, torsoY, 11, 2, '#15803d')
-    if (!isUp) {
-      g.px(cx, torsoY + 1, '#cbd5e1') // silver brooch
-      g.px(cx - 2, torsoY + 3, '#d97706')
-      g.px(cx + 2, torsoY + 3, '#d97706')
-      g.px(cx - 2, torsoY + 5, '#d97706')
-      g.px(cx + 2, torsoY + 5, '#d97706')
-    }
-    g.rect(cx - 5, torsoY + 7, 11, 1, '#451a03')
-    g.rect(cx - 1, torsoY + 7, 3, 1, '#94a3b8')
-    g.rect(cx - 5, torsoY + 8, 11, 3, '#166534')
-    g.rect(cx - 2, torsoY + 8, 5, 3, '#15803d')
-  } else if (jobId === 'cleric') {
-    // White & sky-blue sun-emblem vestment robe with gold border
-    g.rect(cx - 5, torsoY, 11, 10, '#f8fafc')
-    g.rect(cx - 5, torsoY + 1, 2, 9, '#cbd5e1')
-    g.rect(cx + 4, torsoY + 1, 2, 9, '#cbd5e1')
-    // Sky blue stole & shoulders
-    g.rect(cx - 6, torsoY, 13, 2, '#38bdf8')
-    g.rect(cx - 2, torsoY + 1, 5, 9, '#38bdf8')
-    if (!isUp) {
-      // Sun crest on chest
-      g.rect(cx - 1, torsoY + 3, 3, 2, '#fbbf24')
-      g.px(cx, torsoY + 2, '#fde047')
-    }
-    g.rect(cx - 5, torsoY + 7, 11, 1, '#0284c7')
-    g.rect(cx - 5, torsoY + 8, 11, 6, '#e2e8f0')
-    g.rect(cx - 4, torsoY + 8, 9, 5, '#f8fafc')
-    g.rect(cx - 2, torsoY + 8, 5, 5, '#38bdf8')
-    g.rect(cx - 1, torsoY + 12, 3, 2, '#fbbf24')
-  } else {
-    // Clean proportional Base Adventurer Rig for remaining 10 classes
-    g.rect(cx - 5, torsoY, 11, 10, pal.body)
-    g.rect(cx - 5, torsoY + 1, 2, 9, pal.bodyDark)
-    g.rect(cx + 4, torsoY + 1, 2, 9, pal.bodyDark)
-    g.rect(cx - 3, torsoY + 2, 7, 4, pal.bodyHi)
-    g.rect(cx - 4, torsoY, 9, 2, pal.accent)
-    g.rect(cx - 5, torsoY + 7, 11, 1, '#451a03')
-    g.rect(cx - 1, torsoY + 7, 3, 1, '#fbbf24')
-    g.rect(cx - 5, torsoY + 8, 11, 3, pal.bodyDark)
+    g.line(cx - 6, torsoY, cx + 6, torsoY + 10, '#5c3419', 2)
+    g.rect(cx - 8, torsoY + 11, 17, 3, '#dc2626')
+    g.rect(cx - 2, torsoY + 11, 5, 3, '#fbbf24')
+    g.rect(cx - 2, torsoY + 14, 4, 8, '#b91c1c')
+    return
   }
 
-  // Subtle sway indicator for cape/coat tails when moving
-  if (pose.sway !== 0 && !sideView && isUp) {
-    g.px(cx - 5, torsoY + 11, pal.bodyDark)
-    g.px(cx + 5, torsoY + 11, pal.bodyDark)
+  // Shared base chassis for Front / Back
+  g.plate(cx - 8, torsoY, 17, 14, pal.body, pal.bodyHi, pal.bodyDark)
+
+  if (jobId === 'novice') {
+    // Wayfarer: Flowing red scarf + dark gunmetal plate + crimson sash & gold rivets
+    g.rect(cx - 8, torsoY - 1, 17, 4, '#dc2626')
+    g.rect(cx - 6, torsoY + 2, 13, 2, '#991b1b')
+    g.plate(cx - 6, torsoY + 4, 13, 7, '#64748b', '#cbd5e1', '#334155')
+    g.plate(cx - 11, torsoY + 1, 5, 5, '#475569', '#94a3b8', '#1e293b')
+    g.plate(cx + 7, torsoY + 1, 5, 5, '#475569', '#94a3b8', '#1e293b')
+    if (!isUp) {
+      g.px(cx - 5, torsoY + 5, '#dc2626')
+      g.px(cx + 5, torsoY + 5, '#dc2626')
+      g.px(cx, torsoY + 6, '#eab308')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#78350f')
+    g.rect(cx - 2, torsoY + 11, 5, 2, '#fbbf24')
+    g.rect(cx - 7, torsoY + 13, 15, 4, '#991b1b')
+  } else if (jobId === 'swordsman') {
+    // Vanguard: Fluffy wolf-fur shoulder mantle + ornate silver/gold plate + white tabard
+    g.plate(cx - 11, torsoY - 2, 23, 4, '#f1f5f9', '#ffffff', '#cbd5e1')
+    g.plate(cx - 11, torsoY + 1, 5, 5, '#cbd5e1', '#ffffff', '#475569')
+    g.plate(cx + 7, torsoY + 1, 5, 5, '#cbd5e1', '#ffffff', '#475569')
+    g.px(cx - 9, torsoY + 2, '#eab308')
+    g.px(cx + 9, torsoY + 2, '#eab308')
+    if (!isUp) {
+      g.rect(cx - 4, torsoY + 4, 9, 6, '#94a3b8')
+      g.rect(cx - 2, torsoY + 5, 5, 2, '#eab308')
+    }
+    g.rect(cx - 8, torsoY + 10, 17, 2, '#78350f')
+    g.rect(cx - 2, torsoY + 10, 5, 2, '#fbbf24')
+    g.plate(cx - 4, torsoY + 12, 9, 8, '#f8fafc', '#ffffff', '#cbd5e1')
+    g.rect(cx - 1, torsoY + 12, 3, 8, '#eab308')
+  } else if (jobId === 'mage') {
+    // Arcanist: High collar + royal violet & gold filigree long split robe
+    g.rect(cx - 8, torsoY - 3, 17, 3, '#312e81')
+    g.plate(cx - 11, torsoY, 23, 4, '#eab308', '#fef08a', '#92400e')
+    if (!isUp) {
+      g.rect(cx - 2, torsoY + 3, 5, 7, '#7c3aed')
+      g.px(cx, torsoY + 4, '#e879f9')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#78350f')
+    g.rect(cx - 2, torsoY + 11, 5, 2, '#fbbf24')
+    g.plate(cx - 9, torsoY + 13, 19, 9, '#312e81', '#5b21b6', '#1e1b4b')
+    g.rect(cx - 2, torsoY + 13, 5, 9, '#7c3aed')
+    g.rect(cx - 9, torsoY + 20, 19, 2, '#eab308')
+  } else if (jobId === 'archer') {
+    // Windstalker: Forest-green mantle + leather chest armor + gold buckles
+    g.plate(cx - 10, torsoY - 1, 21, 4, '#15803d', '#22c55e', '#14532d')
+    g.plate(cx - 6, torsoY + 3, 13, 8, '#6b4423', '#925e32', '#452b16')
+    if (!isUp) {
+      g.px(cx - 3, torsoY + 5, '#eab308')
+      g.px(cx + 3, torsoY + 5, '#eab308')
+      g.px(cx, torsoY + 7, '#22c55e')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#451a03')
+    g.rect(cx - 2, torsoY + 11, 5, 2, '#94a3b8')
+    g.plate(cx - 8, torsoY + 13, 17, 5, '#166534', '#22c55e', '#14532d')
+  } else if (jobId === 'cleric') {
+    // Luminary: Ivory & sky-blue cathedral vestment + golden filigree pauldrons + flared bell sleeves
+    g.plate(cx - 11, torsoY, 6, 5, '#eab308', '#fef08a', '#92400e')
+    g.plate(cx + 6, torsoY, 6, 5, '#eab308', '#fef08a', '#92400e')
+    g.plate(cx - 12, torsoY + 5, 4, 8, '#bae6fd', '#f8fafc', '#38bdf8')
+    g.plate(cx + 9, torsoY + 5, 4, 8, '#bae6fd', '#f8fafc', '#38bdf8')
+    g.rect(cx - 12, torsoY + 12, 4, 1, '#fbbf24')
+    g.rect(cx + 9, torsoY + 12, 4, 1, '#fbbf24')
+    g.rect(cx - 4, torsoY, 9, 13, '#38bdf8')
+    if (!isUp) {
+      g.rect(cx - 2, torsoY + 3, 5, 3, '#fbbf24')
+      g.px(cx, torsoY + 2, '#fef9c3')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#0284c7')
+    g.plate(cx - 9, torsoY + 13, 19, 9, '#f8fafc', '#ffffff', '#bae6fd')
+    g.rect(cx - 3, torsoY + 13, 7, 9, '#38bdf8')
+    g.rect(cx - 9, torsoY + 20, 19, 2, '#fbbf24')
+  } else if (jobId === 'merchant') {
+    // Goldweaver: Bronze-gold plate + round coin pauldrons + studded belt
+    g.oval(cx - 10, torsoY + 2, 4, 4, '#eab308')
+    g.oval(cx - 10, torsoY + 2, 2, 2, '#fef08a')
+    g.oval(cx + 10, torsoY + 2, 4, 4, '#eab308')
+    g.oval(cx + 10, torsoY + 2, 2, 2, '#fef08a')
+    if (!isUp) {
+      g.rect(cx - 4, torsoY + 2, 9, 8, '#1e293b')
+      g.px(cx - 2, torsoY + 4, '#fbbf24')
+      g.px(cx + 2, torsoY + 4, '#fbbf24')
+      g.px(cx, torsoY + 7, '#fbbf24')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#451a03')
+    g.rect(cx - 2, torsoY + 11, 5, 2, '#fbbf24')
+    g.plate(cx - 8, torsoY + 13, 17, 6, '#92400e', '#d97706', '#451a03')
+  } else if (jobId === 'thief') {
+    // Nightveil: Bright crimson ninja scarf + obsidian stealth vest + buckles
+    g.rect(cx - 8, torsoY - 1, 17, 4, '#dc2626')
+    g.rect(cx - 5, torsoY + 2, 11, 2, '#991b1b')
+    g.plate(cx - 10, torsoY + 1, 4, 4, '#3f3f46', '#71717a', '#18181b')
+    g.plate(cx + 7, torsoY + 1, 4, 4, '#3f3f46', '#71717a', '#18181b')
+    if (!isUp) {
+      g.px(cx - 3, torsoY + 6, '#94a3b8')
+      g.px(cx + 3, torsoY + 6, '#94a3b8')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#334155')
+    g.rect(cx - 2, torsoY + 11, 5, 2, '#e2e8f0')
+    g.rect(cx - 8, torsoY + 13, 17, 4, '#18181b')
+  } else if (jobId === 'kensei') {
+    // Shinkage: White-crimson samurai haori + dark iron pauldrons + red obi
+    g.plate(cx - 7, torsoY, 15, 11, '#f8fafc', '#ffffff', '#cbd5e1')
+    if (!isUp) {
+      g.line(cx - 5, torsoY, cx + 3, torsoY + 10, '#dc2626', 2)
+      g.line(cx + 5, torsoY, cx - 3, torsoY + 10, '#dc2626', 2)
+    }
+    g.plate(cx - 11, torsoY, 5, 5, '#1e293b', '#64748b', '#0f172a')
+    g.plate(cx + 7, torsoY, 5, 5, '#1e293b', '#64748b', '#0f172a')
+    g.rect(cx - 8, torsoY + 10, 17, 3, '#b91c1c')
+    g.rect(cx - 2, torsoY + 10, 5, 3, '#eab308')
+    g.plate(cx - 8, torsoY + 13, 17, 6, '#991b1b', '#dc2626', '#450a0a')
+  } else if (jobId === 'wicked_necromancer' || jobId === 'sinister') {
+    // Grimcaller / Dreadfang: Jagged skeletal pauldrons + tattered obsidian/violet coat
+    g.plate(cx - 11, torsoY - 1, 5, 5, '#475569', '#cbd5e1', '#1e1b2e')
+    g.plate(cx + 7, torsoY - 1, 5, 5, '#475569', '#cbd5e1', '#1e1b2e')
+    g.px(cx - 11, torsoY - 2, '#cbd5e1')
+    g.px(cx + 11, torsoY - 2, '#cbd5e1')
+    if (!isUp) {
+      g.px(cx, torsoY + 4, '#a855f7')
+      g.px(cx, torsoY + 7, '#a855f7')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#1e1b2e')
+    g.plate(cx - 9, torsoY + 13, 19, 7, pal.bodyDark, pal.body, '#0f0c18')
+    for (let sx = -8; sx <= 8; sx += 4) {
+      g.rect(cx + sx, torsoY + 20, 2, 3, pal.capeDark)
+    }
+  } else if (jobId === 'the_king') {
+    // High Sovereign: Crimson & gold imperial robe + white fur collar + gilded chestplate
+    g.rect(cx - 9, torsoY - 1, 19, 3, '#f8fafc')
+    g.plate(cx - 11, torsoY, 6, 5, '#eab308', '#fef08a', '#92400e')
+    g.plate(cx + 6, torsoY, 6, 5, '#eab308', '#fef08a', '#92400e')
+    if (!isUp) {
+      g.plate(cx - 4, torsoY + 3, 9, 7, '#eab308', '#fef08a', '#92400e')
+      g.px(cx, torsoY + 6, '#dc2626')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#fbbf24')
+    g.plate(cx - 9, torsoY + 13, 19, 9, '#991b1b', '#dc2626', '#450a0a')
+    g.rect(cx - 2, torsoY + 13, 5, 9, '#eab308')
+  } else if (jobId === 'templar') {
+    // Aegis Knight: Navy-blue & gold dragonscale plate + spiked gold pauldrons
+    g.plate(cx - 11, torsoY - 1, 6, 5, '#eab308', '#fef08a', '#92400e')
+    g.plate(cx + 6, torsoY - 1, 6, 5, '#eab308', '#fef08a', '#92400e')
+    g.px(cx - 11, torsoY - 2, '#fef08a')
+    g.px(cx + 11, torsoY - 2, '#fef08a')
+    if (!isUp) {
+      g.rect(cx - 3, torsoY + 3, 7, 7, '#eab308')
+      g.rect(cx - 1, torsoY + 4, 3, 5, '#3b82f6')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#eab308')
+    g.plate(cx - 7, torsoY + 13, 15, 7, '#1e3a8a', '#3b82f6', '#0f172a')
+    g.rect(cx - 2, torsoY + 13, 5, 7, '#eab308')
+  } else if (jobId === 'nekobaku') {
+    // Pawchemist: White alchemist lab coat open over brown vest + green vial bandolier
+    g.plate(cx - 5, torsoY + 1, 11, 10, '#784421', '#a16207', '#451a03')
+    g.plate(cx - 9, torsoY, 4, 18, '#f1f5f9', '#ffffff', '#94a3b8')
+    g.plate(cx + 6, torsoY, 4, 18, '#f1f5f9', '#ffffff', '#94a3b8')
+    if (!isUp) {
+      g.line(cx - 4, torsoY + 1, cx + 4, torsoY + 9, '#451a03', 2)
+      g.px(cx - 1, torsoY + 4, '#4ade80')
+      g.px(cx + 2, torsoY + 7, '#4ade80')
+    }
+    g.rect(cx - 6, torsoY + 11, 13, 2, '#451a03')
+    g.rect(cx - 1, torsoY + 11, 3, 2, '#fbbf24')
+  } else if (jobId === 'mamushi') {
+    // Venomblade: Dark violet-obsidian shinobi armor + glowing toxic lime seams & floating poison chain
+    g.plate(cx - 10, torsoY, 5, 5, '#4c1d95', '#a855f7', '#1e1b2e')
+    g.plate(cx + 6, torsoY, 5, 5, '#4c1d95', '#a855f7', '#1e1b2e')
+    if (!isUp) {
+      g.px(cx - 4, torsoY + 4, '#4ade80')
+      g.px(cx + 4, torsoY + 4, '#4ade80')
+      g.px(cx, torsoY + 7, '#4ade80')
+    }
+    g.rect(cx - 8, torsoY + 11, 17, 2, '#16a34a')
+    g.plate(cx - 9, torsoY + 13, 19, 8, '#2e1f3d', '#4c1d95', '#18181b')
+    g.px(cx - 6, torsoY + 18, '#4ade80')
+    g.px(cx + 6, torsoY + 18, '#4ade80')
   }
 }
 
@@ -1270,73 +1977,96 @@ function drawHeadAndFace(
   headY: number,
   sideView: boolean,
   isUp: boolean,
+  jobId: string,
   pal: HeroPalette,
   pose: HeroPoseFrame,
 ): void {
-  // Neck
-  g.rect(cx - 1, headY + 11, 3, 2, pal.skinDark)
+  // Subtle neck shadow tucking into collar
+  g.rect(cx - 2, headY + 17, 5, 2, pal.skinDark)
+
+  const hasBeard =
+    !isUp &&
+    (jobId === 'swordsman' || jobId === 'mage' || jobId === 'archer' || jobId === 'wicked_necromancer')
 
   if (sideView) {
-    // Rounded 3/4 profile head (11px wide x 11px tall)
-    g.rect(cx - 4, headY, 8, 2, pal.skinHi)
-    g.rect(cx - 5, headY + 2, 10, 6, pal.skin)
-    g.rect(cx - 4, headY + 8, 9, 2, pal.skin)
-    g.rect(cx - 3, headY + 10, 7, 1, pal.skinDark)
-    g.px(cx - 5, headY + 5, pal.skinDark) // ear
+    // Sculpted 3/4 profile head (16x17)
+    g.rect(cx - 6, headY, 13, 3, pal.skinHi)
+    g.rect(cx - 7, headY + 3, 15, 10, pal.skin)
+    g.rect(cx - 6, headY + 13, 13, 3, pal.skin)
+    g.rect(cx - 4, headY + 16, 9, 1, pal.skinDark)
+    g.rect(cx - 8, headY + 8, 2, 4, pal.skinDark) // ear
 
-    // Expressive profile eye
+    // Brow + Expressive 3x3 eye with white catchlight
+    g.rect(cx + 1, headY + 6, 5, 1, pal.hairDark)
     if (!pose.blink) {
-      g.px(cx + 2, headY + 5, INK) // upper lash
-      g.px(cx + 3, headY + 5, INK)
-      g.px(cx + 2, headY + 6, '#ffffff')
-      g.px(cx + 3, headY + 6, pal.eye)
-      g.px(cx + 2, headY + 7, pal.eye)
-      g.px(cx + 3, headY + 7, pal.eye)
+      g.rect(cx + 3, headY + 7, 3, 3, INK)
+      g.px(cx + 3, headY + 8, '#ffffff')
+      g.px(cx + 4, headY + 9, pal.eye)
+      g.px(cx + 5, headY + 9, shadePx(pal.eye, 0.25))
     } else {
-      g.rect(cx + 2, headY + 7, 2, 1, INK)
+      g.rect(cx + 3, headY + 9, 3, 1, INK)
     }
-    // Rosy cheek + smile
-    g.px(cx + 1, headY + 8, '#f4978e')
-    g.px(cx + 3, headY + 9, pal.skinDark)
+    // Cheek blush & mouth / beard
+    g.px(cx + 1, headY + 11, '#f4978e')
+    if (hasBeard) {
+      g.rect(cx + 1, headY + 14, 6, 2, pal.hairDark)
+      g.rect(cx - 1, headY + 13, 2, 2, pal.hairDark)
+    } else {
+      g.rect(cx + 4, headY + 14, 2, 1, pose.action === 'attack' || pose.action === 'skill' ? '#9a3412' : pal.skinDark)
+    }
     return
   }
 
-  // Front / Back sculpted head (13px wide x 11px tall)
-  g.rect(cx - 5, headY, 11, 2, pal.skinHi)
-  g.rect(cx - 6, headY + 2, 13, 6, pal.skin)
-  g.rect(cx - 5, headY + 8, 11, 2, pal.skin)
-  g.rect(cx - 3, headY + 10, 7, 1, pal.skinDark)
+  // Front / Back sculpted anime-MMORPG head (19x17)
+  g.rect(cx - 7, headY, 15, 3, pal.skinHi)
+  g.rect(cx - 9, headY + 3, 19, 10, pal.skin)
+  g.rect(cx - 7, headY + 13, 15, 3, pal.skin)
+  g.rect(cx - 4, headY + 16, 9, 1, pal.skinDark)
+
   if (!isUp) {
     // Ears
-    g.px(cx - 7, headY + 5, pal.skin)
-    g.px(cx - 7, headY + 6, pal.skinDark)
-    g.px(cx + 7, headY + 5, pal.skin)
-    g.px(cx + 7, headY + 6, pal.skinDark)
+    g.rect(cx - 10, headY + 8, 2, 3, pal.skin)
+    g.px(cx - 10, headY + 11, pal.skinDark)
+    g.rect(cx + 9, headY + 8, 2, 3, pal.skin)
+    g.px(cx + 9, headY + 11, pal.skinDark)
+
+    // Eyebrows
+    const fierce = jobId === 'swordsman' || jobId === 'sinister' || pose.action === 'attack' || pose.action === 'skill'
+    g.rect(cx - 6, headY + 6, 3, 1, pal.hairDark)
+    if (fierce) g.px(cx - 3, headY + 7, pal.hairDark)
+    g.rect(cx + 4, headY + 6, 3, 1, pal.hairDark)
+    if (fierce) g.px(cx + 3, headY + 7, pal.hairDark)
 
     if (!pose.blink) {
-      // Expressive 2x3 anime/MMORPG pixel eyes
-      g.px(cx - 4, headY + 5, INK)
-      g.px(cx - 3, headY + 5, INK)
-      g.px(cx - 4, headY + 6, '#ffffff')
-      g.px(cx - 3, headY + 6, pal.eye)
-      g.px(cx - 4, headY + 7, pal.eye)
-      g.px(cx - 3, headY + 7, pal.eye)
+      // Expressive 3x3 dark eyes with white glint
+      g.rect(cx - 6, headY + 8, 3, 3, INK)
+      g.px(cx - 6, headY + 8, '#ffffff')
+      g.px(cx - 5, headY + 10, pal.eye)
+      g.px(cx - 4, headY + 10, shadePx(pal.eye, 0.25))
 
-      g.px(cx + 3, headY + 5, INK)
-      g.px(cx + 4, headY + 5, INK)
-      g.px(cx + 4, headY + 6, '#ffffff')
-      g.px(cx + 3, headY + 6, pal.eye)
-      g.px(cx + 3, headY + 7, pal.eye)
-      g.px(cx + 4, headY + 7, pal.eye)
+      g.rect(cx + 4, headY + 8, 3, 3, INK)
+      g.px(cx + 6, headY + 8, '#ffffff')
+      g.px(cx + 4, headY + 10, pal.eye)
+      g.px(cx + 5, headY + 10, shadePx(pal.eye, 0.25))
+
+      if (jobId === 'wicked_necromancer') {
+        g.px(cx + 5, headY + 7, '#c084fc')
+      }
     } else {
-      g.rect(cx - 4, headY + 7, 2, 1, INK)
-      g.rect(cx + 3, headY + 7, 2, 1, INK)
+      g.rect(cx - 6, headY + 10, 3, 1, INK)
+      g.rect(cx + 4, headY + 10, 3, 1, INK)
     }
 
-    // Cheek blush & small mouth
-    g.px(cx - 5, headY + 8, '#f4978e')
-    g.px(cx + 5, headY + 8, '#f4978e')
-    g.px(cx, headY + 9, pose.action === 'attack' ? '#9a3412' : pal.skinDark)
+    // Cheek blush & mouth / beard
+    g.rect(cx - 7, headY + 12, 2, 1, '#f4978e')
+    g.rect(cx + 6, headY + 12, 2, 1, '#f4978e')
+    if (hasBeard) {
+      g.rect(cx - 5, headY + 14, 11, 2, pal.hairDark)
+      g.rect(cx - 3, headY + 16, 7, 1, pal.hairDark)
+      g.px(cx, headY + 14, '#d6a488')
+    } else {
+      g.rect(cx - 1, headY + 14, 3, 1, pose.action === 'attack' || pose.action === 'skill' ? '#9a3412' : pal.skinDark)
+    }
   }
 }
 
@@ -1358,133 +2088,134 @@ function drawHairAndHeadgear(
   const hasFashionHat = Boolean(fashionHatId && getFashionItemDef(fashionHatId))
 
   const isRangerHood = !hasFashionHat && !hasFashionHair && jobId === 'archer'
-  const isLongHair =
-    fashionHairId === 'hair_silver_lunar' ||
-    fashionHairId === 'hair_aurora_prism' ||
-    (!hasFashionHair && jobId === 'mage')
+  const isLongHair = fashionHairId === 'hair_silver_lunar' || fashionHairId === 'hair_aurora_prism'
   const isTwinTail = fashionHairId === 'hair_celestial_twintail'
-  const isTopknot = fashionHairId === 'hair_samurai_topknot'
-  const isSpiky =
-    fashionHairId === 'hair_bronze_crest' ||
-    fashionHairId === 'hair_crimson_spike' ||
-    (!hasFashionHair && (jobId === 'novice' || jobId === 'swordsman'))
+  const isTopknot = fashionHairId === 'hair_samurai_topknot' || (!hasFashionHair && jobId === 'kensei')
+  const hairFlow = Math.round(pose.sway * 0.6)
 
-  // 1. Hair Layer (unless covered by full ranger hood)
   if (!isRangerHood) {
     if (isUp) {
-      g.rect(cx - 6, headY - 2, 13, 11, pal.hair)
-      g.rect(cx - 4, headY - 3, 9, 2, pal.hair)
-      g.rect(cx - 4, headY - 1, 9, 1, pal.hairHi)
-      g.rect(cx - 5, headY + 8, 11, 3, pal.hairDark)
+      g.rect(cx - 9, headY - 3, 19, 17, pal.hair)
+      g.rect(cx - 6, headY - 5, 13, 3, pal.hair)
+      g.rect(cx - 6, headY - 2, 13, 2, pal.hairHi)
+      g.rect(cx - 8, headY + 13, 17, 4, pal.hairDark)
       if (isLongHair) {
-        g.rect(cx - 5, headY + 10, 11, 5, pal.hair)
-        g.rect(cx - 4, headY + 14, 9, 2, pal.hairDark)
+        g.rect(cx - 7 + hairFlow, headY + 16, 15, 7, pal.hair)
+        g.rect(cx - 6 + hairFlow, headY + 21, 13, 3, pal.hairDark)
       } else if (isTwinTail) {
-        g.rect(cx - 8, headY + 4, 3, 10, pal.hair)
-        g.rect(cx + 6, headY + 4, 3, 10, pal.hair)
-        g.px(cx - 7, headY + 4, pal.hairHi)
-        g.px(cx + 7, headY + 4, pal.hairHi)
+        g.rect(cx - 12, headY + 5, 4, 15, pal.hair)
+        g.rect(cx + 9, headY + 5, 4, 15, pal.hair)
       } else if (isTopknot) {
-        g.rect(cx - 1, headY - 6, 3, 4, pal.hair)
-        g.rect(cx - 2, headY - 4, 5, 1, '#ef4444')
+        g.rect(cx - 2, headY - 10, 5, 6, pal.hair)
+        g.rect(cx - 3, headY - 7, 7, 2, '#ef4444')
+        g.line(cx - 1, headY - 9, cx - 7 + hairFlow, headY - 2, pal.hairDark, 3)
       }
     } else if (sideView) {
-      g.rect(cx - 5, headY - 2, 10, 4, pal.hair)
-      g.rect(cx - 4, headY - 3, 7, 2, pal.hair)
-      g.rect(cx - 2, headY - 2, 4, 1, pal.hairHi)
-      // Back & sideburn
-      g.rect(cx - 6, headY + 1, 4, 7, pal.hairDark)
-      g.rect(cx - 3, headY + 1, 2, 5, pal.hair)
-      // Forehead swept bangs
-      g.rect(cx, headY + 1, 5, 3, pal.hair)
-      g.px(cx + 4, headY + 4, pal.hairDark)
-      if (isSpiky) {
-        g.px(cx - 5, headY - 3, pal.hairHi)
-        g.px(cx - 1, headY - 4, pal.hairHi)
-        g.px(cx + 3, headY - 3, pal.hair)
-      }
+      // Sculpted anime tousled crown + jagged bangs + back spikes
+      g.rect(cx - 7, headY - 3, 15, 6, pal.hair)
+      g.rect(cx - 5, headY - 5, 11, 3, pal.hair)
+      g.rect(cx - 3, headY - 3, 8, 2, pal.hairHi)
+      g.rect(cx - 9, headY + 1, 5, 12, pal.hairDark)
+      g.rect(cx - 5, headY + 2, 3, 9, pal.hair)
+      g.rect(cx + 1, headY + 2, 8, 4, pal.hair)
+      // Jagged anime spikes on crown & bangs
+      g.px(cx - 9, headY - 2, pal.hairHi)
+      g.px(cx - 4, headY - 6, pal.hairHi)
+      g.px(cx + 2, headY - 6, pal.hair)
+      g.px(cx + 7, headY - 3, pal.hairHi)
+      g.px(cx + 8, headY + 5, pal.hairDark)
       if (isLongHair) {
-        g.rect(cx - 7, headY + 3, 4, 10, pal.hair)
-        g.rect(cx - 6, headY + 5, 2, 8, pal.hairHi)
+        g.rect(cx - 11 + hairFlow, headY + 5, 5, 16, pal.hair)
+        g.rect(cx - 9 + hairFlow, headY + 8, 2, 11, pal.hairHi)
       } else if (isTwinTail) {
-        g.rect(cx - 7, headY + 3, 3, 11, pal.hair)
-        g.px(cx - 6, headY + 3, '#fde68a')
+        g.rect(cx - 11 + hairFlow, headY + 5, 4, 15, pal.hair)
+        g.px(cx - 9 + hairFlow, headY + 5, '#fde68a')
       } else if (isTopknot) {
-        g.rect(cx - 5, headY - 5, 3, 4, pal.hair)
-        g.px(cx - 4, headY - 3, '#ef4444')
+        g.rect(cx - 8, headY - 8, 4, 6, pal.hair)
+        g.rect(cx - 8, headY - 5, 4, 2, '#ef4444')
+        g.line(cx - 8, headY - 7, cx - 14 + hairFlow, headY + 1, pal.hairDark, 3)
       }
     } else {
-      // Front hair crown + temple side locks + styled bangs
-      g.rect(cx - 6, headY - 2, 13, 4, pal.hair)
-      g.rect(cx - 4, headY - 3, 9, 2, pal.hair)
-      g.rect(cx - 3, headY - 2, 7, 1, pal.hairHi)
-      // Side locks framing cheeks
-      g.rect(cx - 6, headY + 1, 2, 7, pal.hair)
-      g.rect(cx + 5, headY + 1, 2, 7, pal.hair)
-      g.px(cx - 6, headY + 7, pal.hairDark)
-      g.px(cx + 6, headY + 7, pal.hairDark)
-      // Styled bangs
-      g.rect(cx - 5, headY + 1, 11, 2, pal.hair)
-      g.px(cx - 3, headY + 3, pal.hairDark)
-      g.px(cx, headY + 3, pal.hair)
-      g.px(cx + 3, headY + 3, pal.hairDark)
+      // Front tousled spiky anime hair + bangs framing eyes
+      g.rect(cx - 9, headY - 3, 19, 6, pal.hair)
+      g.rect(cx - 6, headY - 5, 13, 3, pal.hair)
+      g.rect(cx - 5, headY - 3, 11, 2, pal.hairHi)
+      g.rect(cx - 10, headY + 2, 3, 11, pal.hair)
+      g.rect(cx + 8, headY + 2, 3, 11, pal.hair)
+      g.px(cx - 10, headY + 12, pal.hairDark)
+      g.px(cx + 10, headY + 12, pal.hairDark)
+      // Layered spiky bangs
+      g.rect(cx - 7, headY + 2, 15, 3, pal.hair)
+      g.line(cx - 6, headY + 4, cx - 5, headY + 6, pal.hairDark, 1)
+      g.line(cx - 1, headY + 4, cx, headY + 7, pal.hair, 2)
+      g.line(cx + 5, headY + 4, cx + 6, headY + 6, pal.hairDark, 1)
+      // Crown spikes
+      g.line(cx - 8, headY - 3, cx - 10, headY - 5, pal.hairHi, 1)
+      g.line(cx - 3, headY - 5, cx - 4, headY - 7, pal.hairHi, 1)
+      g.line(cx + 1, headY - 5, cx + 2, headY - 8, pal.hair, 1)
+      g.line(cx + 6, headY - 4, cx + 8, headY - 6, pal.hairHi, 1)
 
-      if (isSpiky) {
-        g.px(cx - 5, headY - 3, pal.hairHi)
-        g.px(cx - 2, headY - 4, pal.hairHi)
-        g.px(cx + 1, headY - 5, pal.hair)
-        g.px(cx + 4, headY - 4, pal.hairHi)
-        g.px(cx + 6, headY - 2, pal.hair)
-      }
       if (isLongHair) {
-        g.rect(cx - 7, headY + 4, 2, 10, pal.hairDark)
-        g.rect(cx + 6, headY + 4, 2, 10, pal.hairDark)
-        g.px(cx - 7, headY + 12, pal.hair)
-        g.px(cx + 6, headY + 12, pal.hair)
+        g.rect(cx - 10, headY + 6, 3, 16, pal.hairDark)
+        g.rect(cx + 8, headY + 6, 3, 16, pal.hairDark)
       } else if (isTwinTail) {
-        g.rect(cx - 8, headY + 3, 2, 11, pal.hair)
-        g.rect(cx + 7, headY + 3, 2, 11, pal.hair)
-        g.px(cx - 7, headY + 3, '#fde68a')
-        g.px(cx + 7, headY + 3, '#fde68a')
+        g.rect(cx - 12, headY + 4, 3, 16, pal.hair)
+        g.rect(cx + 10, headY + 4, 3, 16, pal.hair)
+        g.px(cx - 11, headY + 4, '#fde68a')
+        g.px(cx + 11, headY + 4, '#fde68a')
       } else if (isTopknot) {
-        g.rect(cx - 1, headY - 6, 3, 4, pal.hair)
-        g.rect(cx - 2, headY - 4, 5, 1, '#ef4444')
+        g.rect(cx - 2, headY - 10, 5, 6, pal.hair)
+        g.rect(cx - 3, headY - 7, 7, 2, '#ef4444')
+        g.line(cx - 2, headY - 9, cx - 13 + hairFlow, headY - 1, pal.hairDark, 3)
+        g.line(cx - 3, headY - 8, cx - 11 + hairFlow, headY - 2, pal.hairHi, 1)
       }
     }
   } else {
-    // Windstalker Ranger Hood + Twin Braids (from concept art!)
-    g.rect(cx - 7, headY - 2, 15, 4, '#15803d')
-    g.rect(cx - 5, headY - 4, 11, 3, '#22c55e')
+    // Windstalker Emerald Ranger Hood + Hair bangs
+    g.plate(cx - 10, headY - 3, 21, 6, '#15803d', '#22c55e', '#14532d')
+    g.rect(cx - 7, headY - 6, 15, 4, '#22c55e')
     if (isUp) {
-      g.rect(cx - 7, headY, 15, 11, '#15803d')
-      g.rect(cx - 5, headY + 2, 11, 8, '#14532d')
+      g.plate(cx - 10, headY, 21, 17, '#15803d', '#22c55e', '#14532d')
     } else if (sideView) {
-      g.rect(cx - 7, headY, 6, 11, '#14532d')
-      g.rect(cx - 6, headY, 4, 9, '#15803d')
-      g.rect(cx - 1, headY + 1, 5, 2, pal.hair) // auburn bangs
-      g.rect(cx + 1, headY + 6, 2, 6, pal.hair) // auburn braid
-      g.px(cx + 1, headY + 12, '#86efac')
+      g.plate(cx - 10, headY, 8, 17, '#14532d', '#15803d', '#052e16')
+      g.rect(cx - 2, headY + 2, 9, 3, pal.hair)
     } else {
-      g.rect(cx - 7, headY + 1, 2, 9, '#14532d')
-      g.rect(cx + 6, headY + 1, 2, 9, '#14532d')
-      g.rect(cx - 5, headY + 1, 11, 2, pal.hair) // auburn bangs
-      // Twin braids framing chest
-      g.rect(cx - 5, headY + 7, 2, 7, pal.hair)
-      g.rect(cx + 4, headY + 7, 2, 7, pal.hair)
-      g.px(cx - 5, headY + 13, '#d97706')
-      g.px(cx + 4, headY + 13, '#d97706')
+      g.rect(cx - 10, headY + 2, 3, 15, '#14532d')
+      g.rect(cx + 8, headY + 2, 3, 15, '#14532d')
+      g.rect(cx - 7, headY + 2, 15, 3, pal.hair)
     }
   }
 
-  // 2. Cleric Floating Golden Halo (unless wearing demon horns)
-  if (jobId === 'cleric' && fashionHatId !== 'hat_demon_horns') {
-    const floatY = headY - 6 + (pose.frameIdx % 2 === 0 ? 0 : -1)
-    vfx.rect(cx - 4, floatY, 9, 1, '#f59e0b')
-    vfx.rect(cx - 3, floatY - 1, 7, 1, '#fde047')
-    vfx.px(cx, floatY - 1, '#ffffff')
+  // Class Signature Headgear (when no fashion hat overrides)
+  if (!hasFashionHat) {
+    if (jobId === 'the_king') {
+      // High Sovereign Ornate Ruby-Studded Gold Crown
+      g.plate(cx - 7, headY - 5, 15, 4, '#eab308', '#fef08a', '#92400e')
+      g.rect(cx - 7, headY - 8, 2, 3, '#fbbf24')
+      g.rect(cx - 1, headY - 9, 3, 4, '#fef08a')
+      g.rect(cx + 6, headY - 8, 2, 3, '#fbbf24')
+      g.px(cx, headY - 4, '#dc2626')
+      g.px(cx - 5, headY - 4, '#dc2626')
+      g.px(cx + 5, headY - 4, '#dc2626')
+    } else if (jobId === 'nekobaku' && !isUp) {
+      // Pawchemist Brass Steampunk Goggles on Forehead
+      g.rect(cx - 7, headY - 2, 15, 2, '#78350f')
+      g.plate(cx - 6, headY - 4, 5, 5, '#d97706', '#fef08a', '#78350f')
+      g.plate(cx + 2, headY - 4, 5, 5, '#d97706', '#fef08a', '#78350f')
+      g.rect(cx - 5, headY - 3, 3, 3, '#38bdf8')
+      g.rect(cx + 3, headY - 3, 3, 3, '#38bdf8')
+      g.px(cx - 5, headY - 3, '#ffffff')
+      g.px(cx + 3, headY - 3, '#ffffff')
+    } else if (jobId === 'cleric') {
+      // Luminary Floating Golden Halo
+      const floatY = headY - 8 + (pose.frameIdx % 2 === 0 ? 0 : -1)
+      vfx.rect(cx - 6, floatY, 13, 2, '#f59e0b')
+      vfx.rect(cx - 5, floatY - 1, 11, 1, '#fef08a')
+      vfx.px(cx, floatY - 1, '#ffffff')
+    }
   }
 
-  // 3. Fashion Hat Overlay (all 10 hats in PREMIUM_FASHION_ITEMS!)
+  // Fashion Hat Overlay
   if (hasFashionHat && fashionHatId) {
     const hatDef = getFashionItemDef(fashionHatId)!
     const h1 = hatDef.primaryColor
@@ -1493,122 +2224,118 @@ function drawHairAndHeadgear(
 
     switch (fashionHatId) {
       case 'hat_wizard_pointed': {
-        g.rect(cx - 8, headY + 1, 17, 2, h2)
-        g.rect(cx - 7, headY, 15, 2, h1)
-        g.rect(cx - 5, headY - 3, 11, 3, h1)
-        g.rect(cx - 4, headY - 5, 9, 2, h1)
-        g.rect(cx - 2, headY - 7, 5, 2, h2)
-        g.px(cx - 1, headY - 8, h1)
-        g.rect(cx - 5, headY - 1, 11, 1, h3) // gold ribbon
-        if (!isUp) g.px(cx, headY - 1, '#ffffff')
+        g.rect(cx - 12, headY + 1, 25, 3, h2)
+        g.rect(cx - 10, headY, 21, 2, h1)
+        g.plate(cx - 7, headY - 5, 15, 5, h1, shadePx(h1, 0.25), h2)
+        g.rect(cx - 5, headY - 8, 11, 3, h1)
+        g.rect(cx - 3, headY - 11, 7, 3, h2)
+        g.px(cx - 1, headY - 12, h1)
+        g.rect(cx - 7, headY - 1, 15, 2, h3)
+        if (!isUp) g.rect(cx - 1, headY - 1, 3, 2, '#ffffff')
         break
       }
       case 'hat_adventurer_beret':
       case 'hat_academy_cap': {
-        g.rect(cx - 6, headY - 1, 13, 3, h2)
-        g.rect(cx - 5, headY - 3, 11, 3, h1)
-        g.rect(cx - 3, headY - 4, 7, 1, shadePx(h1, 0.2))
-        g.rect(cx - 5, headY + 1, 11, 1, h3)
+        g.rect(cx - 9, headY - 1, 19, 4, h2)
+        g.plate(cx - 8, headY - 5, 17, 4, h1)
+        g.rect(cx - 5, headY - 6, 11, 2, shadePx(h1, 0.2))
+        g.rect(cx - 8, headY + 1, 17, 2, h3)
         if (fashionHatId === 'hat_adventurer_beret') {
-          g.line(cx - 4, headY - 3, cx - 8, headY - 6, h3, 1) // feather
+          g.line(cx - 6, headY - 5, cx - 12, headY - 9, h3, 2)
         } else if (!isUp) {
-          g.px(cx, headY, h3) // academy gold crest
+          g.px(cx, headY, h3)
         }
         break
       }
       case 'aurora_cat_hood': {
-        g.rect(cx - 6, headY - 1, 13, 3, h2)
-        g.rect(cx - 5, headY - 2, 11, 2, h1)
-        // Cat ears
-        g.rect(cx - 6, headY - 5, 3, 3, h1)
-        g.rect(cx + 4, headY - 5, 3, 3, h1)
-        g.px(cx - 5, headY - 4, '#fda4af')
-        g.px(cx + 5, headY - 4, '#fda4af')
-        g.px(cx - 5, headY - 6, h3)
-        g.px(cx + 5, headY - 6, h3)
+        g.rect(cx - 9, headY - 1, 19, 4, h2)
+        g.rect(cx - 8, headY - 3, 17, 3, h1)
+        g.rect(cx - 9, headY - 8, 4, 5, h1)
+        g.rect(cx + 6, headY - 8, 4, 5, h1)
+        g.rect(cx - 8, headY - 6, 2, 2, '#fda4af')
+        g.rect(cx + 7, headY - 6, 2, 2, '#fda4af')
+        g.px(cx - 7, headY - 9, h3)
+        g.px(cx + 7, headY - 9, h3)
         break
       }
       case 'hat_sakura_ribbon': {
-        g.rect(cx - 5, headY - 4, 4, 3, h1)
-        g.rect(cx + 2, headY - 4, 4, 3, h1)
-        g.rect(cx - 1, headY - 3, 3, 2, h2)
-        g.px(cx, headY - 2, h3)
+        g.rect(cx - 8, headY - 6, 6, 4, h1)
+        g.rect(cx + 3, headY - 6, 6, 4, h1)
+        g.rect(cx - 2, headY - 5, 5, 3, h2)
+        g.px(cx, headY - 4, h3)
         break
       }
       case 'hat_valkyrie_crown':
       case 'hat_prince_circlet': {
-        g.rect(cx - 5, headY - 1, 11, 2, h2)
-        g.rect(cx - 4, headY - 2, 9, 2, h1)
-        g.px(cx - 4, headY - 4, h1)
-        g.px(cx, headY - 5, h1)
-        g.px(cx + 4, headY - 4, h1)
-        g.px(cx, headY - 2, h3)
+        g.rect(cx - 8, headY - 2, 17, 3, h2)
+        g.rect(cx - 6, headY - 4, 13, 3, h1)
+        g.rect(cx - 6, headY - 7, 2, 3, h1)
+        g.rect(cx - 1, headY - 8, 3, 4, h1)
+        g.rect(cx + 5, headY - 7, 2, 3, h1)
+        g.px(cx, headY - 3, h3)
         if (fashionHatId === 'hat_valkyrie_crown') {
-          // Wing tips on crown sides
-          g.line(cx - 6, headY - 1, cx - 9, headY - 5, h3, 1)
-          g.line(cx + 6, headY - 1, cx + 9, headY - 5, h3, 1)
+          g.line(cx - 9, headY - 2, cx - 14, headY - 8, h3, 2)
+          g.line(cx + 9, headY - 2, cx + 14, headY - 8, h3, 2)
         }
         break
       }
       case 'hat_santa_cap': {
-        g.rect(cx - 6, headY, 13, 2, '#f8fafc')
-        g.rect(cx - 5, headY - 3, 10, 3, h1)
-        g.rect(cx - 3, headY - 5, 6, 2, h1)
-        g.rect(cx + 2, headY - 4, 3, 2, h2)
-        g.rect(cx + 4, headY - 2, 2, 2, '#f8fafc') // pom-pom
+        g.rect(cx - 9, headY, 19, 3, '#f8fafc')
+        g.rect(cx - 8, headY - 5, 15, 5, h1)
+        g.rect(cx - 5, headY - 8, 9, 3, h1)
+        g.rect(cx + 3, headY - 6, 4, 3, h2)
+        g.rect(cx + 6, headY - 3, 3, 3, '#f8fafc')
         break
       }
       case 'hat_bunny_ears': {
-        g.rect(cx - 5, headY - 1, 11, 2, h2)
-        g.rect(cx - 4, headY - 7, 2, 6, h1)
-        g.rect(cx + 3, headY - 7, 2, 6, h1)
-        g.px(cx - 3, headY - 5, h3)
-        g.px(cx + 3, headY - 5, h3)
+        g.rect(cx - 8, headY - 2, 17, 3, h2)
+        g.rect(cx - 6, headY - 11, 3, 9, h1)
+        g.rect(cx + 4, headY - 11, 3, 9, h1)
+        g.rect(cx - 5, headY - 9, 1, 5, h3)
+        g.rect(cx + 5, headY - 9, 1, 5, h3)
         break
       }
       case 'hat_demon_horns': {
-        g.line(cx - 4, headY, cx - 7, headY - 5, h1, 2)
-        g.px(cx - 8, headY - 6, h3)
-        g.line(cx + 4, headY, cx + 7, headY - 5, h1, 2)
-        g.px(cx + 8, headY - 6, h3)
+        g.line(cx - 6, headY, cx - 11, headY - 8, h1, 2)
+        g.px(cx - 12, headY - 9, h3)
+        g.line(cx + 6, headY, cx + 11, headY - 8, h1, 2)
+        g.px(cx + 12, headY - 9, h3)
         break
       }
     }
   }
 
-  // 4. Fashion Accessory Overlay (scarf / glasses / fox mask / frost earrings)
+  // Fashion Accessory Overlay
   const accId = loadout?.accessory ?? null
   if (accId && getFashionItemDef(accId)) {
     const accDef = getFashionItemDef(accId)!
     if (accId === 'acc_crimson_scarf') {
-      g.rect(cx - 5, headY + 10, 11, 2, accDef.primaryColor)
-      g.rect(cx - 4, headY + 11, 3, 3, accDef.secondaryColor)
+      g.rect(cx - 8, headY + 16, 17, 3, accDef.primaryColor)
+      g.rect(cx - 6, headY + 18, 4, 5, accDef.secondaryColor)
     } else if (accId === 'acc_scholar_glasses' && !isUp) {
       if (sideView) {
-        g.rect(cx + 1, headY + 5, 4, 3, accDef.primaryColor)
-        g.px(cx + 2, headY + 6, '#bae6fd')
+        g.rect(cx + 2, headY + 7, 5, 4, accDef.primaryColor)
+        g.rect(cx + 3, headY + 8, 3, 2, '#bae6fd')
       } else {
-        g.rect(cx - 5, headY + 5, 4, 3, accDef.primaryColor)
-        g.rect(cx + 2, headY + 5, 4, 3, accDef.primaryColor)
-        g.px(cx, headY + 6, accDef.primaryColor)
-        g.px(cx - 3, headY + 6, '#bae6fd')
-        g.px(cx + 3, headY + 6, '#bae6fd')
+        g.rect(cx - 7, headY + 7, 5, 4, accDef.primaryColor)
+        g.rect(cx + 3, headY + 7, 5, 4, accDef.primaryColor)
+        g.px(cx, headY + 8, accDef.primaryColor)
+        g.rect(cx - 6, headY + 8, 3, 2, '#bae6fd')
+        g.rect(cx + 4, headY + 8, 3, 2, '#bae6fd')
       }
     } else if (accId === 'acc_fox_mask') {
-      // Kitsune fox mask worn on side of temple
-      const mx = sideView ? cx - 3 : cx + 4
-      const my = headY - 1
-      g.rect(mx - 2, my, 5, 4, '#f8fafc')
-      g.px(mx - 2, my - 1, '#dc2626')
-      g.px(mx + 2, my - 1, '#dc2626')
-      g.px(mx, my + 2, '#dc2626')
+      const mx = sideView ? cx - 4 : cx + 6
+      const my = headY - 2
+      g.rect(mx - 3, my, 7, 6, '#f8fafc')
+      g.px(mx - 3, my - 1, '#dc2626')
+      g.px(mx + 3, my - 1, '#dc2626')
+      g.px(mx, my + 3, '#dc2626')
     } else if (accId === 'acc_frost_earrings' && !isUp) {
       if (sideView) {
-        g.px(cx - 5, headY + 7, accDef.primaryColor)
-        g.px(cx - 5, headY + 8, '#ffffff')
+        g.rect(cx - 8, headY + 11, 2, 2, accDef.primaryColor)
       } else {
-        g.px(cx - 7, headY + 7, accDef.primaryColor)
-        g.px(cx + 7, headY + 7, accDef.primaryColor)
+        g.rect(cx - 10, headY + 11, 2, 2, accDef.primaryColor)
+        g.rect(cx + 9, headY + 11, 2, 2, accDef.primaryColor)
       }
     }
   }
@@ -1658,138 +2385,181 @@ export function buildHeroPixelFrame(opts: {
   const isUp = dir === 'up'
   const timeTick = Math.floor(timeSec * 8)
 
-  const cx = 24 + (sideView ? pose.leanX : 0)
-  const footY = 45
-  const hipY = 34 + pose.bobY
-  const torsoY = 23 + pose.bobY
-  const headY = 10 + pose.bobY + (pose.deathStage >= 3 ? 2 : 0)
+  // High-detail 72x72 Heroic MMORPG Proportions:
+  // Head (17px) + Torso (17px) + Articulated Legs/Greaves (13px)
+  const cx = 36 + (sideView ? pose.leanX : 0)
+  const footY = 66
+  const hipY = 53 + pose.bobY
+  const torsoY = 36 + pose.bobY
+  const headY = 17 + pose.bobY + (pose.deathStage >= 3 ? 3 : 0)
 
   // 1. Aura FX behind/under hero
   drawAuraPixels(vfx, fashion?.aura, cx, footY, pose.frameIdx, timeTick)
 
-  // 2. Skill magic ring at feet
-  if (pose.action === 'skill') {
-    const ringCol = jobId === 'mage' ? '#c084fc' : jobId === 'cleric' ? '#fde047' : jobId === 'archer' ? '#4ade80' : '#38bdf8'
-    for (let dx = -9; dx <= 9; dx++) {
-      if (Math.abs(dx) % 2 === 0) vfx.px(cx + dx, footY, ringCol)
+  // 1b. Venomblade Swirling Acid-Lime Poison Chains
+  if (jobId === 'mamushi') {
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + timeTick * 0.25
+      const chx = Math.round(cx + Math.cos(a) * (sideView ? 12 : 16))
+      const chy = Math.round(torsoY + 12 + Math.sin(a) * 11)
+      vfx.rect(chx, chy, 2, 2, i % 2 === 0 ? '#4ade80' : '#bef264')
     }
+    vfx.line(cx - 15, torsoY + 16, cx - 9, torsoY + 21, '#22c55e', 1)
+    vfx.line(cx + 15, torsoY + 14, cx + 10, torsoY + 20, '#22c55e', 1)
   }
 
-  // 3. Back items & Wings behind torso (when facing down/side)
+  // 2. Back items & Wings behind torso (when facing down/side)
   if (!isUp) {
     drawBackFashion(g, vfx, fashion?.back, cx, torsoY, sideView, isUp, pose.sway)
     drawPixelWings(g, vfx, fashion?.wings, cx, torsoY, sideView, isUp, pose, timeTick)
   }
 
-  // Class cape / quiver behind torso (if no fashion costume/back overrides it)
+  // Class cape / cloak / quiver behind torso
   if (!fashion?.back && !fashion?.costume) {
-    if (jobId === 'novice' || jobId === 'swordsman' || jobId === 'archer') {
+    const hasCape =
+      jobId === 'novice' ||
+      jobId === 'swordsman' ||
+      jobId === 'archer' ||
+      jobId === 'the_king' ||
+      jobId === 'sinister' ||
+      jobId === 'wicked_necromancer' ||
+      jobId === 'mamushi'
+    if (hasCape) {
       if (sideView) {
-        g.line(cx - 3, torsoY + 1, cx - 7 + Math.round(pose.sway * 0.4), torsoY + 11, pal.cape, 3)
-        g.line(cx - 4, torsoY + 2, cx - 7 + Math.round(pose.sway * 0.4), torsoY + 12, pal.capeDark, 2)
+        g.line(cx - 4, torsoY + 2, cx - 13 + Math.round(pose.sway * 0.6), torsoY + 21, pal.cape, 4)
+        g.line(cx - 6, torsoY + 3, cx - 14 + Math.round(pose.sway * 0.6), torsoY + 23, pal.capeDark, 2)
       } else if (isUp) {
-        g.rect(cx - 5, torsoY + 1, 11, 11, pal.cape)
-        g.rect(cx - 4, torsoY + 2, 9, 9, pal.capeDark)
+        g.plate(cx - 9, torsoY + 1, 19, 20, pal.cape, shadePx(pal.cape, 0.16), pal.capeDark)
       } else {
-        g.rect(cx - 6, torsoY + 2, 1, 10, pal.capeDark)
-        g.rect(cx + 6, torsoY + 2, 1, 10, pal.capeDark)
+        const flare = jobId === 'the_king' || jobId === 'sinister' ? 2 : 0
+        g.rect(cx - 10 - flare, torsoY + 3, 3 + flare, 19, pal.capeDark)
+        g.rect(cx + 8, torsoY + 3, 3 + flare, 19, pal.capeDark)
+        g.rect(cx - 9 - flare, torsoY + 18, 2 + flare, 4, pal.cape)
+        g.rect(cx + 8, torsoY + 18, 2 + flare, 4, pal.cape)
+        if (jobId === 'the_king') {
+          g.px(cx - 11, torsoY + 20, '#fbbf24')
+          g.px(cx + 11, torsoY + 20, '#fbbf24')
+        }
       }
     }
     if (jobId === 'archer') {
-      // Quiver of feathered arrows!
       if (sideView) {
-        g.line(cx - 4, torsoY - 1, cx - 7, torsoY + 6, '#78350f', 2)
-        g.px(cx - 5, torsoY - 2, '#f8fafc')
-        g.px(cx - 3, torsoY - 2, '#fde047')
+        g.line(cx - 6, torsoY - 2, cx - 11, torsoY + 9, '#78350f', 3)
+        g.px(cx - 7, torsoY - 3, '#f8fafc')
+        g.px(cx - 5, torsoY - 3, '#fde047')
+        g.px(cx - 9, torsoY - 2, '#f8fafc')
       } else if (isUp) {
-        g.line(cx + 3, torsoY - 2, cx - 2, torsoY + 7, '#78350f', 2)
-        g.px(cx + 3, torsoY - 3, '#f8fafc')
-        g.px(cx + 4, torsoY - 3, '#fde047')
+        g.line(cx + 5, torsoY - 3, cx - 3, torsoY + 11, '#78350f', 3)
+        g.px(cx + 5, torsoY - 4, '#f8fafc')
+        g.px(cx + 7, torsoY - 4, '#fde047')
+      } else {
+        g.rect(cx - 10, torsoY - 5, 3, 4, '#78350f')
+        g.px(cx - 10, torsoY - 6, '#f8fafc')
+        g.px(cx - 8, torsoY - 6, '#fde047')
       }
     }
   }
 
-  // 4. Weapon behind when facing UP
+  // 3. Weapon behind when facing UP
+  let weaponHandX = cx + 10
+  let weaponHandY = torsoY + 8 + pose.handLiftY
   if (isUp && weapon) {
-    drawPixelWeapon(g, vfx, cx + 6, torsoY + 4 + pose.handLiftY, weapon, weaponColor, pose, false, true, jobId, fashion?.weaponSkin)
+    drawPixelWeapon(
+      g,
+      vfx,
+      weaponHandX,
+      weaponHandY,
+      weapon,
+      weaponColor,
+      pose,
+      false,
+      true,
+      jobId,
+      fashion?.weaponSkin,
+    )
   }
 
-  // 5. Legs & Boots
-  drawLegsAndBoots(g, cx, hipY, footY, sideView, isUp, pal, pose, fashion)
+  // 4. Legs & Sculpted Greaves/Boots
+  drawLegsAndBoots(g, cx, hipY, footY, sideView, isUp, jobId, pal, pose, fashion)
 
-  // 6. Back Arm (side view)
+  // 5. Back Arm (side view)
   if (sideView) {
-    const baX = cx + 3 + Math.round(pose.armASwing * 0.5)
-    const baY = torsoY + 6
-    g.line(cx + 1, torsoY + 2, baX, baY, pal.bodyDark, 2)
-    g.rect(baX, baY, 2, 2, pal.skinDark)
-    if (weapon === 'bow') {
-      drawPixelWeapon(g, vfx, baX + 3, baY - 2, weapon, weaponColor, pose, true, false, jobId, fashion?.weaponSkin)
+    const baX = cx + 5 + Math.round(pose.armASwing * 0.5)
+    const baY = torsoY + 8
+    g.line(cx + 2, torsoY + 3, baX, baY, pal.bodyDark, 3)
+    g.rect(baX, baY, 3, 3, pal.skinDark)
+    if (weapon === 'bow' || jobId === 'archer') {
+      weaponHandX = baX + 4
+      weaponHandY = baY - 3
+      drawPixelWeapon(g, vfx, weaponHandX, weaponHandY, weapon, weaponColor, pose, true, false, jobId, fashion?.weaponSkin)
     }
   }
 
-  // 7. Torso & Armor / Costume
+  // 6. Torso & Bespoke Class Armor / Costume
   drawTorsoAndArmor(g, cx, torsoY, sideView, isUp, jobId, pal, pose, fashion)
 
-  // 8. Head, Face, Hair & Hat
-  drawHeadAndFace(g, cx, headY, sideView, isUp, pal, pose)
+  // 7. Head, Face, Hair & Headgear
+  drawHeadAndFace(g, cx, headY, sideView, isUp, jobId, pal, pose)
   drawHairAndHeadgear(g, vfx, cx, headY, sideView, isUp, jobId, pal, pose, fashion)
 
-  // 9. Front Arm + Gauntlets + Shield + Weapon
+  // 8. Front Arm (bent elbow RPG pose) + Off-Hand Gear (Shield / Dual Dagger / Scythe / Orb / Flask) + Main Weapon
   if (sideView) {
-    const faShX = cx - 1
-    const faShY = torsoY + 2
-    const faHandX = cx + 2 + pose.handPushX + Math.round(pose.armBSwing * 0.5)
-    const faHandY = torsoY + 6 + pose.handLiftY
-    g.line(faShX, faShY, faHandX, faHandY, pal.body, 2)
-    g.px(faHandX - 1, faHandY - 1, jobId === 'novice' ? '#784421' : pal.accent)
-    g.rect(faHandX, faHandY, 2, 2, pal.skin)
+    const faShX = cx - 2
+    const faShY = torsoY + 3
+    const faHandX = cx + 3 + pose.handPushX + Math.round(pose.armBSwing * 0.5)
+    const faHandY = torsoY + 9 + pose.handLiftY
+    const elbowX = Math.round((faShX + faHandX) * 0.5 - 2)
+    const elbowY = Math.round((faShY + faHandY) * 0.5 + 2)
+    const sleeveCol = jobId === 'iron_fist' ? pal.skin : pal.body
+    const sleeveDark = jobId === 'iron_fist' ? pal.skinDark : pal.bodyDark
+    g.line(faShX, faShY, elbowX, elbowY, sleeveCol, 3)
+    g.line(elbowX, elbowY, faHandX, faHandY, sleeveDark, 3)
+    g.rect(faHandX - 1, faHandY - 1, 2, 2, pal.accent)
+    g.rect(faHandX, faHandY, 3, 3, pal.skin)
 
-    // Vanguard Wolf Kite Shield
-    if (jobId === 'swordsman' && !fashion?.costume) {
-      const shX = cx + 4
-      const shY = torsoY + 2
-      g.rect(shX, shY, 5, 7, '#64748b')
-      g.rect(shX + 1, shY + 1, 3, 5, '#94a3b8')
-      g.px(shX + 2, shY + 7, '#475569')
-      g.px(shX + 2, shY + 3, '#e2e8f0') // wolf crest
-    }
+    drawOffHandClassGear(g, vfx, cx + 3, torsoY + 8, jobId, pose, true, false, fashion?.weaponSkin)
 
-    if (weapon !== 'bow') {
-      drawPixelWeapon(g, vfx, faHandX + 1, faHandY, weapon, weaponColor, pose, true, false, jobId, fashion?.weaponSkin)
+    if (weapon !== 'bow' && jobId !== 'archer') {
+      weaponHandX = faHandX + 1
+      weaponHandY = faHandY
+      drawPixelWeapon(g, vfx, weaponHandX, weaponHandY, weapon, weaponColor, pose, true, false, jobId, fashion?.weaponSkin)
     }
   } else {
-    // Left & Right arms (front/back view)
-    const lHandX = cx - 6
-    const lHandY = torsoY + 6 + Math.round(pose.armASwing * 0.4)
-    const rHandX = cx + 6 + (pose.action === 'attack' ? 1 : 0)
-    const rHandY = torsoY + 6 + Math.round(pose.armBSwing * 0.4) + pose.handLiftY
+    const lHandX = cx - 11
+    const lHandY = torsoY + 9 + Math.round(pose.armASwing * 0.4)
+    const rHandX = cx + 11 + (pose.action === 'attack' ? 2 : 0)
+    const rHandY = torsoY + 9 + Math.round(pose.armBSwing * 0.4) + pose.handLiftY
+    const sleeveCol = jobId === 'iron_fist' ? pal.skin : pal.body
+    const sleeveDark = jobId === 'iron_fist' ? pal.skinDark : pal.bodyDark
 
-    g.line(cx - 5, torsoY + 2, lHandX, lHandY, pal.bodyDark, 2)
-    g.rect(lHandX, lHandY, 2, 2, pal.skinDark)
+    // Bent Left Arm
+    g.line(cx - 8, torsoY + 3, cx - 11, torsoY + 6, sleeveDark, 3)
+    g.line(cx - 11, torsoY + 6, lHandX, lHandY, sleeveDark, 3)
+    g.rect(lHandX, lHandY, 3, 3, pal.skinDark)
 
-    g.line(cx + 5, torsoY + 2, rHandX, rHandY, pal.body, 2)
-    g.rect(rHandX, rHandY, 2, 2, pal.skin)
+    // Bent Right Arm
+    g.line(cx + 8, torsoY + 3, cx + 11, torsoY + 6, sleeveCol, 3)
+    g.line(cx + 11, torsoY + 6, rHandX, rHandY, sleeveCol, 3)
+    g.rect(rHandX, rHandY, 3, 3, pal.skin)
 
-    // Vanguard Wolf Kite Shield (front view on left arm)
-    if (!isUp && jobId === 'swordsman' && !fashion?.costume) {
-      g.rect(lHandX - 2, lHandY - 3, 5, 7, '#64748b')
-      g.rect(lHandX - 1, lHandY - 2, 3, 5, '#cbd5e1')
-      g.px(lHandX, lHandY + 4, '#475569')
-      g.px(lHandX, lHandY, '#f8fafc')
-      g.px(lHandX, lHandY + 1, '#94a3b8')
-    }
-
-    if (!isUp && weapon) {
-      drawPixelWeapon(g, vfx, rHandX + 1, rHandY, weapon, weaponColor, pose, false, false, jobId, fashion?.weaponSkin)
+    if (!isUp) {
+      drawOffHandClassGear(g, vfx, lHandX, lHandY, jobId, pose, false, false, fashion?.weaponSkin)
+      if (weapon) {
+        weaponHandX = rHandX + 1
+        weaponHandY = rHandY
+        drawPixelWeapon(g, vfx, weaponHandX, weaponHandY, weapon, weaponColor, pose, false, false, jobId, fashion?.weaponSkin)
+      }
     }
   }
 
-  // 10. Over-back wings & back accessories when facing UP
+  // 9. Over-back wings & back accessories when facing UP
   if (isUp) {
     drawBackFashion(g, vfx, fashion?.back, cx, torsoY, sideView, isUp, pose.sway)
     drawPixelWings(g, vfx, fashion?.wings, cx, torsoY, sideView, isUp, pose, timeTick)
   }
+
+  // 10. Rich 4-direction Attack & Skill VFX (non-face-blocking!)
+  drawAttackAndSkillVfx(vfx, cx, torsoY, headY, footY, weaponHandX, weaponHandY, dir, jobId, weapon, pose, fashion?.weaponSkin)
 
   const finalBody = dir === 'left' ? g.mirrorHorizontally() : g
   const finalVfx = dir === 'left' ? vfx.mirrorHorizontally() : vfx
@@ -1800,7 +2570,7 @@ export function buildHeroPixelFrame(opts: {
     dir,
     action: pose.action,
     frame: pose.frameIdx,
-    isBatch1Bespoke: BATCH1_BESPOKE_HERO_IDS.has(jobId),
+    isBatch1Bespoke: BESPOKE_HERO_IDS.has(jobId),
   }
 }
 
@@ -1854,9 +2624,9 @@ export function renderPixelHeroCanvas(opts: {
       ].join(',')
     : ''
   const animTick =
-    opts.fashion?.aura || opts.fashion?.wings ? Math.floor((opts.timeSec ?? 0) * 8) % 6 : 0
+    opts.fashion?.aura || opts.fashion?.wings || jobId === 'mamushi' ? Math.floor((opts.timeSec ?? 0) * 8) % 6 : 0
 
-  const key = `pxh2|${jobId}|${opts.colors.body}|${opts.colors.hair}|${opts.dir}|${pose.action}|${pose.blink ? 'blink' : pose.frameIdx}|${opts.weapon ?? 'none'}|${opts.weaponColor ?? ''}|${fashionSig}|${animTick}`
+  const key = `pxh4|${jobId}|${opts.colors.body}|${opts.colors.hair}|${opts.dir}|${pose.action}|${pose.blink ? 'blink' : pose.frameIdx}|${opts.weapon ?? 'none'}|${opts.weaponColor ?? ''}|${fashionSig}|${animTick}`
   const hit = pixelHeroCanvasCache.get(key)
   if (hit && hit.width > 0 && hit.height > 0) {
     pixelHeroCanvasCache.delete(key)
@@ -1878,7 +2648,7 @@ export function renderPixelHeroCanvas(opts: {
   const bg = built.bodyGrid
   const vg = built.vfxGrid
 
-  // 1) Crisp 1px selective dark-plum outline around character body/armor/weapon pixels
+  // 1) Crisp 1px dark-plum ink outline around entire character/armor/weapon silhouette
   ctx.fillStyle = INK
   for (let y = 0; y < bg.h; y++) {
     for (let x = 0; x < bg.w; x++) {
@@ -1889,7 +2659,7 @@ export function renderPixelHeroCanvas(opts: {
     }
   }
 
-  // 2) Crisp pixel colors
+  // 2) Crisp 4-tone shaded pixel body/armor/cloak/weapon colors
   for (let y = 0; y < bg.h; y++) {
     for (let x = 0; x < bg.w; x++) {
       const col = bg.pixels[y][x]
@@ -1899,7 +2669,19 @@ export function renderPixelHeroCanvas(opts: {
     }
   }
 
-  // 3) Un-outlined luminous VFX / aura / halo / weapon slash pixels
+  // 3) Subtle internal seam ink at chin-collar boundary for extra crisp pop
+  ctx.fillStyle = SEAM
+  for (let y = 18; y < 38; y++) {
+    for (let x = 22; x < 50; x++) {
+      const cur = bg.get(x, y)
+      const above = bg.get(x, y - 1)
+      if (cur && above && cur !== above && above === '#f6cbb0' && cur !== '#f4978e') {
+        ctx.fillRect(x * PIXEL_HERO_SCALE, y * PIXEL_HERO_SCALE, PIXEL_HERO_SCALE, 1)
+      }
+    }
+  }
+
+  // 4) Un-outlined luminous VFX / aura / halo / flame / slash / skill pixels
   for (let y = 0; y < vg.h; y++) {
     for (let x = 0; x < vg.w; x++) {
       const col = vg.pixels[y][x]

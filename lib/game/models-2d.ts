@@ -105,7 +105,7 @@ export const MODEL_DIRS: readonly ModelDir[] = ['down', 'right', 'up', 'left'] a
 export const MODEL_ACTIONS: readonly ModelAction[] = ['idle', 'walk', 'attack'] as const
 
 export const HUMAN_MODEL_CANVAS_SIZE = { width: 42, height: 48 } as const
-export const HERO_MODEL_CANVAS_SIZE = { width: 168, height: 192 } as const
+export const HERO_MODEL_CANVAS_SIZE = { width: 144, height: 144 } as const
 
 export const JOB_MODEL_SPECS: Record<string, JobModelSpec> = {
   novice: {

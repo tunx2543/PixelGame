@@ -347,6 +347,8 @@ export function SpriteModelCanvas({
           isAttack,
           effectiveAction,
           isAttack ? attackFrame : isSkill ? skillFrame : undefined,
+          fashion,
+          elapsed,
         )
         auraColor = spec.auraColor
       } else if (mode === 'pet') {
@@ -410,23 +412,26 @@ export function SpriteModelCanvas({
       const petSig = mode === 'pet' ? `p${getPetVisualTier(petLevel, petStars)}` : ''
       const sig = `${effectiveAction}|${frame}|${hoverY}|${lungeOffset}|${slashBucket}|${auraBucket}|${rebirthCount}|${spiritStage}|${gmReady ? '1' : '0'}|${sheetId}|${sourceReady ? '1' : '0'}|${mMotionBucket}|${fashionSig}|${mountSig}|${petSig}|${canvas.width}x${canvas.height}`
 
+      const isPixelHero = Boolean(drawable.pixelHeroParams || drawable.canvas?.dataset?.pixelHero === '1')
       if (sig !== lastSig) {
         lastSig = sig
         ctx.clearRect(0, 0, canvas.width, canvas.height)
-        ctx.imageSmoothingEnabled = true
-        ctx.imageSmoothingQuality = 'medium'
+        ctx.imageSmoothingEnabled = !isPixelHero
+        if (!isPixelHero) {
+          ctx.imageSmoothingQuality = 'medium'
+        }
 
         const hdScale = drawable.hdScale
         if (variant === 'portrait' && mode === 'job') {
           const isSheet = Boolean(drawable.sheetId)
-          const baseCropW = gmReady ? 30 : isSheet ? 30 : 28
-          const baseCropH = gmReady ? 26 : isSheet ? 28 : 24
+          const baseCropW = gmReady ? 30 : isPixelHero ? 36 : isSheet ? 30 : 28
+          const baseCropH = gmReady ? 26 : isPixelHero ? 36 : isSheet ? 28 : 24
           const cropW = Math.min(drawable.width, Math.round(baseCropW * hdScale))
           const cropH = Math.min(drawable.height, Math.round(baseCropH * hdScale))
           const sx = Math.max(0, Math.round((drawable.width - cropW) / 2))
           const hasWearableFashion = hasWearableFashionLoadout(fashion)
-          const rawSy = gmReady ? 7 : Math.round((isSheet ? 5 : 3) * hdScale)
-          const sy = hasWearableFashion ? Math.max(0, rawSy - Math.round(1.5 * hdScale)) : rawSy
+          const rawSy = gmReady ? 7 : Math.round((isPixelHero ? 7 : isSheet ? 5 : 3) * hdScale)
+          const sy = hasWearableFashion ? Math.max(0, rawSy - Math.round((isPixelHero ? 2.5 : 1.5) * hdScale)) : rawSy
 
           if (hasWearableFashion && typeof document !== 'undefined') {
             if (!offscreenPortraitCanvas) {
@@ -439,8 +444,10 @@ export function SpriteModelCanvas({
             const offCtx = offscreenPortraitCanvas.getContext('2d')
             if (offCtx) {
               offCtx.clearRect(0, 0, offscreenPortraitCanvas.width, offscreenPortraitCanvas.height)
-              offCtx.imageSmoothingEnabled = true
-              offCtx.imageSmoothingQuality = 'medium'
+              offCtx.imageSmoothingEnabled = !isPixelHero
+              if (!isPixelHero) {
+                offCtx.imageSmoothingQuality = 'medium'
+              }
               drawHeroDrawableWithFashion({
                 ctx: offCtx,
                 jobId: normalizeJobId(id),
@@ -603,7 +610,7 @@ export function SpriteModelCanvas({
           }
           ctx.restore()
 
-          if (isAttack && !gmReady && !drawable.sheetId && attackProgress > 0.2 && attackProgress < 0.85) {
+          if (isAttack && !gmReady && !drawable.sheetId && !isPixelHero && attackProgress > 0.2 && attackProgress < 0.85) {
             const slashAlpha = Math.max(0, 1 - Math.abs(attackProgress - 0.5) * 2.4)
             ctx.globalAlpha = slashAlpha
             ctx.strokeStyle = auraColor ?? '#ffd60a'
@@ -681,7 +688,7 @@ export function SpriteModelCanvas({
       width={size}
       height={size}
       aria-label={label ?? `โมเดล 2D ${id}`}
-      className={`block shrink-0 ${className}`}
+      className={`block shrink-0 ${mode === 'job' ? '[image-rendering:pixelated]' : ''} ${className}`}
       style={{ width: size, height: size }}
     />
   )

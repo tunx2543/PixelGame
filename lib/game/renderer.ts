@@ -1234,7 +1234,10 @@ export function render(ctx: CanvasRenderingContext2D, cw: number, ch: number, dp
               remoteH,
             ),
         })
-        if (remoteAttacking && !isRemoteGmEpic && !remoteRiderDrawable.sheetId) {
+        const isRemotePixelHero = Boolean(
+          remoteRiderDrawable.pixelHeroParams || remoteRiderDrawable.canvas?.dataset?.pixelHero === '1',
+        )
+        if (remoteAttacking && !isRemoteGmEpic && !remoteRiderDrawable.sheetId && !isRemotePixelHero) {
           drawWeaponAttackOverlay(ctx, other.facing, remoteWeapon, atkProgress, remoteWeaponColor)
         }
         ctx.restore()
@@ -1620,7 +1623,10 @@ export function render(ctx: CanvasRenderingContext2D, cw: number, ch: number, dp
         timeSec: t,
         drawBase: () => drawResolvedDrawable(ctx, localRiderDrawable, localDx, localDy, drawW, drawH),
       })
-      if ((attacking || (castingSkill && !isGmEpic)) && !isGmEpic && !localRiderDrawable.sheetId) {
+      const isLocalPixelHero = Boolean(
+        localRiderDrawable.pixelHeroParams || localRiderDrawable.canvas?.dataset?.pixelHero === '1',
+      )
+      if ((attacking || (castingSkill && !isGmEpic)) && !isGmEpic && !localRiderDrawable.sheetId && !isLocalPixelHero) {
         drawWeaponAttackOverlay(
           ctx,
           game.facing,

@@ -335,12 +335,10 @@ export const JOB_TO_HERO_SHEET: Record<string, HeroSheetId> = {
   gm: 'the_king',
 }
 
-export function resolveHeroSheetSpec(jobId?: string | null): SpriteSheetSpec | null {
-  if (!jobId) return null
-  const normalized = jobId.trim().toLowerCase().replace(/[\s-]+/g, '_')
-  const compact = normalized.replace(/_/g, '')
-  const sheetId = JOB_TO_HERO_SHEET[jobId] ?? JOB_TO_HERO_SHEET[normalized] ?? JOB_TO_HERO_SHEET[compact]
-  return sheetId ? HERO_SPRITE_SHEETS[sheetId] : null
+export function resolveHeroSheetSpec(_jobId?: string | null): SpriteSheetSpec | null {
+  // All 15 player classes now render through the bespoke 2D MMORPG pixel hero renderer
+  // (external /assets/hd/characters/* PNGs and legacy models are completely removed).
+  return null
 }
 
 export interface SheetFrameDrawSpec {
@@ -465,26 +463,19 @@ function getSheetImage(sheetPath: string): HTMLImageElement | null {
   return img.complete && img.naturalWidth > 0 ? img : null
 }
 
-export function isHeroSheetReady(jobId?: string | null): boolean {
-  const spec = resolveHeroSheetSpec(jobId)
-  if (!spec) return false
-  return getSheetImage(spec.sheetPath) !== null
+export function isHeroSheetReady(_jobId?: string | null): boolean {
+  return false
 }
 
-export function preloadHeroSheet(jobId?: string | null): void {
-  const spec = resolveHeroSheetSpec(jobId)
-  if (!spec || typeof Image === 'undefined') return
+export function preloadHeroSheet(_jobId?: string | null): void {
+  if (typeof Image === 'undefined') return
   purgeStaleHeroClientCaches()
-  getSheetImage(spec.sheetPath)
 }
 
 export function preloadAllHeroSheets(): void {
   if (heroSheetsPreloaded || typeof Image === 'undefined') return
   purgeStaleHeroClientCaches()
   heroSheetsPreloaded = true
-  for (const spec of Object.values(HERO_SPRITE_SHEETS)) {
-    getSheetImage(spec.sheetPath)
-  }
 }
 
 export function preloadAllSpriteSheets(): void {
@@ -499,15 +490,9 @@ export function preloadAllSpriteSheets(): void {
   }
 }
 
-export function preloadHeroLayerSheets(jobId?: string | null): void {
-  const spec = resolveHeroSheetSpec(jobId)
-  if (!spec || typeof Image === 'undefined') return
+export function preloadHeroLayerSheets(_jobId?: string | null): void {
+  if (typeof Image === 'undefined') return
   purgeStaleHeroClientCaches()
-  for (const layer of ['full', 'body', 'armor', 'hair', 'weapon'] as const) {
-    const file = HERO_LAYER_FILE_MAP[layer]
-    const path = layer === 'full' ? spec.sheetPath : spec.sheetPath.replace(/\/sheet\.png$/, `/${file}`)
-    getSheetImage(path)
-  }
 }
 
 export function preloadMountSpriteSheet(mountId?: string | null): void {
@@ -633,40 +618,13 @@ export function getPetSheetFrameSpec(
 }
 
 export function getHeroSheetFrameSpec(
-  jobId: string | undefined,
-  dir: Dir,
-  action: SpriteAction,
-  frame: number,
-  layer: HeroLayerName = 'full',
+  _jobId: string | undefined,
+  _dir: Dir,
+  _action: SpriteAction,
+  _frame: number,
+  _layer: HeroLayerName = 'full',
 ): SheetFrameDrawSpec | null {
-  const spec = resolveHeroSheetSpec(jobId)
-  if (!spec) return null
-
-  const normalizedAction =
-    action === 'follow'
-      ? 'walk'
-      : action === 'mount' || action === 'dismount'
-        ? 'idle'
-        : action
-
-  const dirKey = dir === 'left' || dir === 'right' || dir === 'up' || dir === 'down' ? dir : 'down'
-  const rowKey = `${normalizedAction}_${dirKey}`
-  const rowSpec = spec.actions[rowKey] ?? spec.actions[`idle_${dirKey}`] ?? spec.actions.idle_down
-
-  // For idle, negative frame (-1 blink marker) maps cleanly to frame 2 (the blink frame in our 4F idle cycle)
-  const col =
-    normalizedAction === 'idle' && frame < 0
-      ? 2 % rowSpec.frames
-      : Math.max(0, Math.floor(Math.abs(frame))) % rowSpec.frames
-
-  const sheetPath =
-    layer === 'full'
-      ? spec.sheetPath
-      : spec.sheetPath.replace(/\/sheet\.png$/, `/${HERO_LAYER_FILE_MAP[layer]}`)
-  const sheetId = layer === 'full' ? spec.id : `${spec.id}:${layer}`
-
-  // Every direction has dedicated rendered frames in the 32x6 atlas — never mirror-flip
-  return buildFrameDrawSpec(spec, rowSpec.row, col, false, sheetPath, sheetId)
+  return null
 }
 
 export function getMonsterSheetFrameSpec(
@@ -761,19 +719,10 @@ export function sliceSheetFrame(
 }
 
 export function getHeroSheetFrame(
-  jobId: string | undefined,
-  dir: Dir,
-  action: SpriteAction,
-  frame: number,
+  _jobId: string | undefined,
+  _dir: Dir,
+  _action: SpriteAction,
+  _frame: number,
 ): HTMLCanvasElement | null {
-  const frameSpec = getHeroSheetFrameSpec(jobId, dir, action, frame)
-  if (!frameSpec) return null
-  const spec = resolveHeroSheetSpec(jobId)
-  if (!spec) return null
-  return sliceSheetFrame(
-    spec,
-    Math.round(frameSpec.sy / spec.frameHeight),
-    Math.round(frameSpec.sx / spec.frameWidth),
-    frameSpec.flipX,
-  )
+  return null
 }

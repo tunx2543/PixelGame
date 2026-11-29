@@ -42,6 +42,7 @@ const ACTION_LABELS: Array<{ action: PreviewAction; label: string }> = [
   { action: 'idle', label: 'ยืน' },
   { action: 'walk', label: 'เดิน' },
   { action: 'attack', label: 'โจมตี' },
+  { action: 'skill', label: 'ใช้สกิล' },
   { action: 'auto', label: 'อัตโนมัติ' },
 ]
 

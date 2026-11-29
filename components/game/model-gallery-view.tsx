@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Crown, Eye, Flame, Footprints, Pause, PawPrint, Play, RotateCw, Shield, Sparkles, Swords, Wind } from 'lucide-react'
+import { Crown, Eye, Flame, Footprints, Pause, PawPrint, Play, RotateCcw, RotateCw, Shield, Shirt, Sparkles, Swords, Wind } from 'lucide-react'
 import { syncLatestMonsterAssetsAndFirestore } from '@/lib/firebase/monster-sync'
 import { BIOME_CATALOG_SPECS, MONSTER_BIOME_MAP, MONSTER_CATALOG_META } from '@/lib/game/biome-monsters'
 import { ITEMS, getJobSlug } from '@/lib/game/data'
+import type { FashionLoadout } from '@/lib/game/fashion-renderer'
 import {
   getAllJobModels,
   getAllMonsterModels,
@@ -14,12 +15,79 @@ import {
   type ModelDir,
 } from '@/lib/game/models-2d'
 import { getPetVisualTierLabel } from '@/lib/game/pet-follow'
+import { BESPOKE_HERO_IDS } from '@/lib/game/pixel-hero-renderer'
+import { FASHION_SLOT_LABELS, PREMIUM_FASHION_ITEMS } from '@/lib/game/premium/fashion-pet'
+import type { FashionSlot } from '@/lib/game/premium/types'
 import type { SpriteAction } from '@/lib/game/sprites'
 import { getClassCombatVfxProfile, resolveSkillCombatTier } from '@/lib/game/combat-vfx-system'
 import { getBasicAttackVfxSpec, getSkillIconPath, getSkillVfxSpec, resolveRebirthAuraSpec } from '@/lib/game/vfx-specs'
 import { formatNum } from './format'
 import { SkillVfxPreview } from './skill-vfx-preview'
 import { SpriteModelCanvas, type PreviewAction } from './sprite-model-canvas'
+
+const TRYON_FASHION_SLOTS: readonly FashionSlot[] = [
+  'costume',
+  'hat',
+  'hair',
+  'wings',
+  'back',
+  'accessory',
+  'aura',
+  'weaponSkin',
+]
+
+const FASHION_TRYON_PRESETS: Array<{ id: string; label: string; loadout: FashionLoadout }> = [
+  { id: 'none', label: 'ชุดอาชีพปกติ', loadout: {} },
+  {
+    id: 'royal_phoenix',
+    label: 'อัศวินราชสำนัก + ปีกฟีนิกซ์',
+    loadout: {
+      costume: 'costume_royal_knight',
+      hat: 'hat_valkyrie_crown',
+      hair: 'hair_crimson_spike',
+      wings: 'wing_anim_inferno_phoenix',
+      aura: 'aura_celestial_gold',
+      weaponSkin: 'wskin_festival_crimson',
+    },
+  },
+  {
+    id: 'starlight_mage',
+    label: 'จอมเวทแห่งดวงดาว',
+    loadout: {
+      costume: 'costume_starlight_mage',
+      hat: 'hat_wizard_pointed',
+      hair: 'hair_silver_lunar',
+      back: 'back_astral_ring',
+      aura: 'aura_frost_nova',
+      weaponSkin: 'wskin_starlight',
+    },
+  },
+  {
+    id: 'neko_assassin',
+    label: 'เนโกะเมียว + หมวกแมว',
+    loadout: {
+      costume: 'costume_neko_suit',
+      hat: 'aurora_cat_hood',
+      hair: 'hair_celestial_twintail',
+      accessory: 'acc_crimson_scarf',
+      aura: 'aura_event_prism',
+      weaponSkin: 'wskin_void',
+    },
+  },
+  {
+    id: 'sakura_festival',
+    label: 'ซากุระกิโมโน + ร่มซากุระ',
+    loadout: {
+      costume: 'costume_sakura_kimono',
+      hat: 'hat_sakura_ribbon',
+      hair: 'hair_aurora_prism',
+      back: 'back_cherry_parasol',
+      accessory: 'acc_fox_mask',
+      wings: 'wing_drv_b1ab0813',
+      weaponSkin: 'wskin_sakura',
+    },
+  },
+]
 
 const ACTION_OPTIONS: Array<{ id: PreviewAction; label: string; short: string }> = [
   { id: 'auto', label: 'เล่นวนอัตโนมัติ', short: 'อัตโนมัติ' },
@@ -59,8 +127,8 @@ const ACTION_THAI: Record<SpriteAction, string> = {
 
 function getJobTraitTags(jobId: string): string[] {
   const map: Record<string, string[]> = {
-    novice: ['เกราะเบา Wayfarer + ผ้าพันคอและผ้าคลุมแดง', 'ผมน้ำตาลเข้มฟู + รองเท้าบูทนักเดินทาง', 'ดาบเริ่มต้น + ท่าโจมตี 32 แถว HD'],
-    swordsman: ['เกราะเหล็ก Vanguard แต่งขนสัตว์ขาวที่บ่า', 'โล่ขอบทอง + ผ้าคลุมขาว', 'ดาบใหญ่ + ทักษะฟันกระแทก'],
+    novice: ['เกราะเหล็ก Wayfarer + ผ้าพันคอและผ้าคลุมแดง', 'ผมน้ำตาลเข้มฟู + รองเท้าบูทนักเดินทาง', 'ดาบยาวขอบทอง + โมเดล Pixel Art 2D ใหม่'],
+    swordsman: ['เกราะเงิน-ทอง Vanguard แต่งขนหมาป่าขาวที่บ่า', 'โล่กางเขนขอบทอง + ผ้าคลุมขาว', 'ค้อนสงครามทองคำ + ทักษะฟันกระแทก'],
     mage: ['อาภรณ์ Arcanist ม่วง-ทอง', 'ตำราเวทอัญมณี + ออร่าคริสตัลม่วง', 'คทาผลึกอเมทิสต์ + เวทวงกว้าง'],
     archer: ['ฮู้ดและผ้าคลุม Windstalker สีเขียวมรกต', 'ซองลูกธนูสะพายหลัง', 'คันธนูมรกต + ทักษะฝนธนู'],
     cleric: ['อาภรณ์ Luminary ขาว-น้ำเงินขลิบทอง', 'ผ้าคลุมศักดิ์สิทธิ์ + ออร่าแสงทอง', 'คทาสุริยัน + สกิลฟื้นฟูทีม'],
@@ -181,6 +249,8 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
   const [showMountRider, setShowMountRider] = useState<boolean>(true)
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null)
   const [vfxNonce, setVfxNonce] = useState<number>(0)
+  const [previewFashion, setPreviewFashion] = useState<FashionLoadout>({})
+  const [activeFashionPreset, setActiveFashionPreset] = useState<string>('none')
 
   useEffect(() => {
     void syncLatestMonsterAssetsAndFirestore()
@@ -373,6 +443,7 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
                 dir={dir}
                 size={compact ? 124 : 144}
                 rebirthCount={previewRebirth}
+                fashion={previewFashion}
                 onAutoPhaseChange={setLiveAutoPhase}
                 label={`โมเดลอาชีพ ${selectedJobEntry.job.name}`}
               />
@@ -420,6 +491,80 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
                     {trait}
                   </span>
                 ))}
+              </div>
+            </div>
+
+            <div className="border border-cyan-400/35 bg-background/65 p-2">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[11px] font-bold text-cyan-200">
+                  <Shirt className="size-3.5 text-cyan-300" aria-hidden />
+                  ลองสวมใส่ชุดแฟชั่น 2D (Fashion Try-On)
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {FASHION_TRYON_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={activeFashionPreset === preset.id}
+                      onClick={() => {
+                        setActiveFashionPreset(preset.id)
+                        setPreviewFashion({ ...preset.loadout })
+                      }}
+                      className={`pixel-btn px-2 py-0.5 text-[10px] font-semibold ${
+                        activeFashionPreset === preset.id
+                          ? 'bg-cyan-400 text-slate-950'
+                          : 'bg-secondary text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  {Object.values(previewFashion).some(Boolean) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveFashionPreset('none')
+                        setPreviewFashion({})
+                      }}
+                      className="pixel-btn inline-flex items-center gap-1 bg-secondary px-1.5 py-0.5 text-[10px] text-amber-300 hover:brightness-110"
+                    >
+                      <RotateCcw className="size-2.5" aria-hidden />
+                      ล้างแฟชั่น
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {TRYON_FASHION_SLOTS.map((slot) => {
+                  const slotItems = PREMIUM_FASHION_ITEMS.filter((item) => item.slot === slot)
+                  const slotLabel = FASHION_SLOT_LABELS[slot].split('(')[0].trim()
+                  return (
+                    <label key={slot} className="flex flex-col gap-0.5 text-[10px]">
+                      <span className="text-muted-foreground">{slotLabel}</span>
+                      <select
+                        aria-label={`เลือกแฟชั่น ${slotLabel}`}
+                        value={previewFashion[slot] ?? ''}
+                        onChange={(e) => {
+                          const nextVal = e.target.value || null
+                          setActiveFashionPreset('custom')
+                          setPreviewFashion((prev) => ({
+                            ...prev,
+                            [slot]: nextVal,
+                          }))
+                        }}
+                        className="border border-border bg-background px-1.5 py-1 text-[10.5px] text-foreground focus:border-primary focus:outline-none"
+                      >
+                        <option value="">-- ไม่ใส่ --</option>
+                        {slotItems.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )
+                })}
               </div>
             </div>
 
@@ -989,6 +1134,7 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
           {jobModels.map(({ job }) => {
             const selected = job.id === selectedJobEntry.job.id
+            const isBespoke = BESPOKE_HERO_IDS.has(job.id)
             return (
               <button
                 key={job.id}
@@ -1009,7 +1155,13 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
                   <span className="font-semibold text-primary">
                     {job.tier === 0 ? 'T0 เริ่มต้น' : `T${job.tier}`}
                   </span>
-                  <span className="font-mono text-muted-foreground">Lv.{job.reqLevel}</span>
+                  {isBespoke ? (
+                    <span className="border border-emerald-400/50 bg-emerald-500/15 px-1 py-0.2 text-[9px] font-bold text-emerald-300">
+                      2D ใหม่ • Lv.{job.reqLevel}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-muted-foreground">Lv.{job.reqLevel}</span>
+                  )}
                 </div>
                 <div className="grid size-24 place-items-center border border-[#c9993f]/35 bg-[#0b1024]/90 shadow-[inset_0_0_16px_rgba(65,105,225,0.16)]">
                   <SpriteModelCanvas
@@ -1017,6 +1169,7 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
                     id={job.id}
                     action={compact && !selected && action === 'auto' ? 'idle' : action}
                     dir={dir}
+                    fashion={selected ? previewFashion : undefined}
                     size={88}
                     label={`พรีวิวอาชีพ ${job.name}`}
                   />

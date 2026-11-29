@@ -172,12 +172,20 @@ export function SkillVfxPreview({
         isHeroCasting ? heroPoseFrame : undefined,
       )
       const isGmEpic = Boolean(heroDrawable.gmReady)
+      const isPixelHero = Boolean(heroDrawable.pixelHeroParams || heroDrawable.canvas?.dataset?.pixelHero === '1')
       const heroHd = heroDrawable.hdScale
-      const heroScale = isGmEpic ? 2.35 : 1.95 / Math.max(1, heroHd)
+      const heroScale = isGmEpic
+        ? 2.35
+        : isPixelHero
+          ? 88 / Math.max(1, heroDrawable.height)
+          : 1.95 / Math.max(1, heroHd)
       const hw = Math.round(heroDrawable.width * heroScale)
       const hh = Math.round(heroDrawable.height * heroScale)
-      const footOffset = isGmEpic ? 18 : 4
+      const footOffset = isGmEpic ? 18 : isPixelHero ? 8 : 4
+      ctx.save()
+      if (isPixelHero) ctx.imageSmoothingEnabled = false
       drawResolvedDrawable(ctx, heroDrawable, Math.round(heroX + lungeX - hw / 2), Math.round(floorY - hh + footOffset), hw, hh)
+      ctx.restore()
 
       // Front layer of rebirth aura (floating crown halo / orbiting star shards / rising motes)
       if (activeRebirth > 0) {
