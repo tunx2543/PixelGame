@@ -1,0 +1,129 @@
+{
+  "title": "Pixel Quest — 15 Class Runtime Registry",
+  "version": 1,
+  "selectorRoute": "/class-selector",
+  "rendering": "Existing SpriteModelCanvas + JOB_MODEL_SPECS",
+  "artReference": "Latest 15-class reference image supplied in ChatGPT conversation; raster files are not yet committed to this repository.",
+  "classes": [
+    {
+      "order": 1,
+      "name": "Wayfarer",
+      "id": "novice",
+      "thai": "ผู้เดินทาง",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 2,
+      "name": "Vanguard",
+      "id": "swordsman",
+      "thai": "นักรบแนวหน้า",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 3,
+      "name": "Arcanist",
+      "id": "mage",
+      "thai": "นักเวท",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 4,
+      "name": "Windstalker",
+      "id": "archer",
+      "thai": "นักล่าสายลม",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 5,
+      "name": "Luminary",
+      "id": "cleric",
+      "thai": "นักบวชแสง",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 6,
+      "name": "Goldweaver",
+      "id": "merchant",
+      "thai": "พ่อค้า",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 7,
+      "name": "Nightveil",
+      "id": "thief",
+      "thai": "นักลอบเร้น",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 8,
+      "name": "Shinkage",
+      "id": "kensei",
+      "thai": "เคนเซย์",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 9,
+      "name": "Titanfist",
+      "id": "iron_fist",
+      "thai": "หมัดเหล็ก",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 10,
+      "name": "Grimcaller",
+      "id": "wicked_necromancer",
+      "thai": "เนโครแมนเซอร์",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 11,
+      "name": "High Sovereign",
+      "id": "the_king",
+      "thai": "ราชัน",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 12,
+      "name": "Dreadfang",
+      "id": "sinister",
+      "thai": "นักฆ่าเงา",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 13,
+      "name": "Aegis Knight",
+      "id": "templar",
+      "thai": "อัศวินพิทักษ์",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 14,
+      "name": "Pawchemist",
+      "id": "nekobaku",
+      "thai": "นักปรุงยา",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    },
+    {
+      "order": 15,
+      "name": "Venomblade",
+      "id": "mamushi",
+      "thai": "นักดาบพิษ",
+      "modelSpecPresent": true,
+      "sourceSpriteSheetCommitted": false
+    }
+  ]
+}
