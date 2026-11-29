@@ -1228,13 +1228,13 @@ export function TitleScreen() {
 
             <div className="flex items-center gap-3 rounded-lg border border-[#294c7e] bg-[#0f1724] p-3">
               <div className="flex flex-col items-center gap-1.5">
-                <div className="grid size-20 place-items-center rounded-lg border border-[#2c4e80] bg-[#162336]">
+                <div className="grid size-24 place-items-center rounded-lg border border-[#2c4e80] bg-[#162336]">
                   <SpriteModelCanvas
                     mode="job"
                     id="novice"
                     action={noviceAction}
                     dir={noviceDir}
-                    size={72}
+                    size={88}
                     showAura={false}
                     label={JOBS.novice.name}
                   />
