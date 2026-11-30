@@ -4,6 +4,7 @@ import { JOBS, normalizeJobId } from './data'
 import { getJobModelSpec } from './models-2d'
 import {
   HERO_ANIMATION_DEFS,
+  WAYFARER_HD_SHEET_SPEC,
   type HeroSheetId,
   clearSpriteSheetRuntimeCache,
   getHeroSheetFrameSpec,
@@ -14,8 +15,7 @@ import { PIXEL_HERO_CANVAS_SIZE, PIXEL_HERO_SCALE } from './pixel-hero-renderer'
 import { jobHumanColors, resolveHumanDrawable } from './sprites'
 import { drawHeroDrawableWithFashion } from './fashion-renderer'
 
-const EXPECTED_HERO_IDS: HeroSheetId[] = [
-  'novice',
+const PIXEL_HERO_ONLY_IDS: HeroSheetId[] = [
   'swordsman',
   'mage',
   'archer',
@@ -32,11 +32,40 @@ const EXPECTED_HERO_IDS: HeroSheetId[] = [
   'mamushi',
 ]
 
-test('all 15 player classes and aliases resolve exclusively to the new 2D pixel hero renderer (old/external HD sheets removed)', () => {
+test('Wayfarer (novice) resolves to the bespoke HD 2D sprite sheet while other 14 classes stay on the pixel hero renderer', () => {
   clearSpriteSheetRuntimeCache()
 
-  for (const id of EXPECTED_HERO_IDS) {
-    assert.equal(resolveHeroSheetSpec(id), null, `${id} must no longer reference external /assets/hd/characters PNGs`)
+  for (const noviceKey of ['novice', 'wayfarer']) {
+    const spec = resolveHeroSheetSpec(noviceKey)
+    assert.ok(spec, `${noviceKey} should resolve WAYFARER_HD_SHEET_SPEC`)
+    assert.equal(spec.sheetPath, '/assets/heroes/wayfarer/sheet.png')
+    assert.equal(spec.portraitPath, '/assets/heroes/wayfarer/portrait.png')
+    assert.equal(spec.frameWidth, 256)
+    assert.equal(spec.frameHeight, 256)
+    assert.equal(spec.cols, 4)
+    assert.equal(spec.rows, 11)
+    assert.equal(spec.worldHeight, 45)
+    assert.ok(spec.portraitCrop)
+  }
+  assert.equal(WAYFARER_HD_SHEET_SPEC.actions.skill_down?.row, 8)
+  assert.equal(WAYFARER_HD_SHEET_SPEC.actions.victory_down?.row, 10)
+
+  const noviceDrawable = resolveHumanDrawable(
+    jobHumanColors('novice', JOBS.novice.colors, false),
+    'down',
+    0,
+    JOBS.novice.weaponTypes[0] ?? 'sword',
+    JOBS.novice.colors.accent,
+    false,
+    'idle',
+  )
+  assert.equal(noviceDrawable.width, 256)
+  assert.equal(noviceDrawable.height, 256)
+  assert.equal(noviceDrawable.sheetId, 'novice')
+  assert.ok(noviceDrawable.pixelHeroParams, 'novice keeps pixelHeroParams for body-fashion swaps')
+
+  for (const id of PIXEL_HERO_ONLY_IDS) {
+    assert.equal(resolveHeroSheetSpec(id), null, `${id} remains on the pixel hero renderer`)
     assert.equal(isHeroSheetReady(id), false)
     assert.equal(getHeroSheetFrameSpec(id, 'down', 'idle', 0), null)
 
@@ -69,7 +98,6 @@ test('all 15 player classes and aliases resolve exclusively to the new 2D pixel 
   }
 
   const aliasPairs: Array<[string, HeroSheetId]> = [
-    ['wayfarer', 'novice'],
     ['vanguard', 'swordsman'],
     ['arcanist', 'mage'],
     ['windstalker', 'archer'],
@@ -97,7 +125,39 @@ test('all 15 player classes and aliases resolve exclusively to the new 2D pixel 
   }
 })
 
-test('drawHeroDrawableWithFashion supports full fashion equipping on pixel hero drawables', () => {
+test('Wayfarer keeps HD sheet with wings/aura/back overlays and swaps cleanly when body costume/hat/hair is equipped', () => {
+  const colors = jobHumanColors('novice', JOBS.novice.colors, false)
+
+  const wingOnlyDrawable = resolveHumanDrawable(
+    colors,
+    'down',
+    0,
+    'sword',
+    JOBS.novice.colors.accent,
+    false,
+    'idle',
+    undefined,
+    { wings: 'wing_anim_inferno_phoenix', aura: 'aura_celestial_gold', back: 'back_astral_ring' },
+  )
+  assert.equal(wingOnlyDrawable.sheetId, 'novice')
+  assert.equal(wingOnlyDrawable.width, 256)
+
+  const costumeDrawable = resolveHumanDrawable(
+    colors,
+    'down',
+    0,
+    'sword',
+    JOBS.novice.colors.accent,
+    false,
+    'idle',
+    undefined,
+    { costume: 'costume_royal_knight', wings: 'wing_anim_inferno_phoenix' },
+  )
+  assert.equal(costumeDrawable.sheetId, undefined)
+  assert.equal(costumeDrawable.width, PIXEL_HERO_CANVAS_SIZE)
+})
+
+test('drawHeroDrawableWithFashion supports full fashion equipping on Wayfarer and pixel hero drawables', () => {
   const mockCtx = {
     save() {},
     restore() {},

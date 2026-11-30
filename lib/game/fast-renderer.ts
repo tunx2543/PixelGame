@@ -1819,12 +1819,20 @@ export function renderFastWorld(
       remoteAttacking,
       remoteAction,
       remoteAtkFrame,
+      remoteLoadout,
+      t,
     )
     const isRemoteGmEpic = Boolean(remoteDrawable.gmReady)
-    const remoteScale = (isRemoteGmEpic ? 50 : 33) / Math.max(1, remoteDrawable.height)
+    const remoteTargetH = remoteDrawable.sheetSpec?.worldHeight ?? (isRemoteGmEpic ? 50 : 33)
+    const remoteScale = remoteTargetH / Math.max(1, remoteDrawable.height)
     const remoteW = remoteDrawable.width * remoteScale
     const remoteH = remoteDrawable.height * remoteScale
-    const remoteFootOffset = isRemoteGmEpic ? 10 : 2
+    const remoteFootOffset =
+      remoteDrawable.sheetSpec?.footPadFrac !== undefined
+        ? remoteDrawable.sheetSpec.footPadFrac * remoteH
+        : isRemoteGmEpic
+          ? 10
+          : 2
     const isMounted = Boolean(activeMountDef)
     const remoteMountAnim =
       isMounted && activeMountDef
@@ -2017,12 +2025,20 @@ export function renderFastWorld(
         attacking,
         action,
         attacking ? atkFrame : castingSkill ? skillFrame : undefined,
+        localLoadout,
+        t,
       )
       const isGmEpic = Boolean(drawable.gmReady)
-      const drawScale = (isGmEpic ? 50 : 33) / Math.max(1, drawable.height)
+      const targetWorldH = drawable.sheetSpec?.worldHeight ?? (isGmEpic ? 50 : 33)
+      const drawScale = targetWorldH / Math.max(1, drawable.height)
       const drawW = drawable.width * drawScale
       const drawH = drawable.height * drawScale
-      const footOffset = isGmEpic ? 10 : 2
+      const footOffset =
+        drawable.sheetSpec?.footPadFrac !== undefined
+          ? drawable.sheetSpec.footPadFrac * drawH
+          : isGmEpic
+            ? 10
+            : 2
       const lungeDist = attacking ? Math.sin(atkProgress * Math.PI) * 3.5 : 0
       const ox = attacking ? (game.facing === 'left' ? -lungeDist : game.facing === 'right' ? lungeDist : 0) : 0
       const oy = attacking ? (game.facing === 'up' ? -lungeDist : game.facing === 'down' ? lungeDist : 0) : 0
@@ -2148,7 +2164,7 @@ export function renderFastWorld(
 
       const riderDrawable =
         isSeatedInSaddle && !attacking && !castingSkill
-          ? resolveHumanDrawable(styledColors, game.facing, 0, weaponType, weaponDrawColor, false, 'idle', undefined)
+          ? resolveHumanDrawable(styledColors, game.facing, 0, weaponType, weaponDrawColor, false, 'idle', undefined, localLoadout, t)
           : drawable
       const localDx = Math.round(-drawW / 2)
       const localDy = Math.round(-drawH + footOffset)

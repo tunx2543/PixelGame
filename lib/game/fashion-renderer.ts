@@ -7,8 +7,8 @@ import {
   notifySpriteSheetLoad,
   withHeroAssetRevision,
 } from './sprite-sheets'
-import { renderPixelHeroCanvas } from './pixel-hero-renderer'
-import type { Dir, ResolvedDrawable, SpriteAction } from './sprites'
+import { renderFashionOverlayCanvas, renderPixelHeroCanvas } from './pixel-hero-renderer'
+import { hasBodyFashionOverride, type Dir, type ResolvedDrawable, type SpriteAction } from './sprites'
 
 export type FashionLoadout = Partial<Record<FashionSlot, string | null>>
 
@@ -614,9 +614,71 @@ export function drawHeroDrawableWithFashion(opts: {
 }): void {
   const { ctx, drawable, loadout, dir, action, frame, dx, dy, dw, dh, alpha = 1, timeSec, drawBase } = opts
 
+  const activeFashion = loadout ?? drawable.pixelHeroParams?.fashion ?? null
+
+  // When an HD 2D sprite sheet frame is active (e.g. Wayfarer), keep the crisp HD sprite for base look
+  // and overlay wings / aura / back items; swap to pixel hero costume renderer only if body/hat/hair overrides it.
+  if (drawable.sheetSpec) {
+    if (hasBodyFashionOverride(activeFashion) && drawable.pixelHeroParams && typeof document !== 'undefined') {
+      const styledCanvas = renderPixelHeroCanvas({
+        ...drawable.pixelHeroParams,
+        fashion: activeFashion,
+        timeSec: timeSec ?? drawable.pixelHeroParams.timeSec,
+      })
+      const scaleFactor = 0.7356
+      const ow = dw * scaleFactor
+      const oh = dh * scaleFactor
+      const ox = dx + (dw - ow) / 2
+      const footFrac = drawable.sheetSpec?.footPadFrac ?? 18 / 256
+      const oy = dy + dh * (1 - footFrac) - oh * (66 / 72)
+      ctx.save()
+      if (alpha < 1) ctx.globalAlpha *= alpha
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(styledCanvas, ox, oy, ow, oh)
+      ctx.restore()
+      return
+    }
+
+    const drawPixelOverlay = (phase: 'behind' | 'overBack', part: 'aura' | 'backAndWings') => {
+      if (!activeFashion || typeof document === 'undefined') return
+      const ov = renderFashionOverlayCanvas({
+        dir,
+        action,
+        frame,
+        fashion: activeFashion,
+        phase,
+        part,
+        timeSec,
+      })
+      if (!ov) return
+      const isWingsOrBack = part === 'backAndWings'
+      const scaleFactor = isWingsOrBack ? 0.96 : 0.78
+      const ow = dw * scaleFactor
+      const oh = dh * scaleFactor
+      const ox = dx + (dw - ow) / 2
+      const footFrac = drawable.sheetSpec?.footPadFrac ?? 18 / 256
+      const oy = isWingsOrBack
+        ? dy + dh * 0.58 - oh * 0.5
+        : dy + dh * (1 - footFrac) - oh * (66 / 72)
+      ctx.save()
+      if (alpha < 1) ctx.globalAlpha *= alpha
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(ov, ox, oy, ow, oh)
+      ctx.restore()
+    }
+
+    drawPixelOverlay('behind', 'aura')
+    drawPixelOverlay('behind', 'backAndWings')
+    ctx.save()
+    if (alpha < 1) ctx.globalAlpha *= alpha
+    drawBase()
+    ctx.restore()
+    drawPixelOverlay('overBack', 'backAndWings')
+    return
+  }
+
   // Primary path: Bespoke 2D MMORPG Pixel Hero Renderer (supports all 10 fashion slots cleanly in crisp pixel art)
   if (drawable.pixelHeroParams) {
-    const activeFashion = loadout ?? drawable.pixelHeroParams.fashion ?? null
     const hasFashion = hasWearableFashionLoadout(activeFashion)
     if (typeof document !== 'undefined' && (hasFashion || drawable.pixelHeroParams.fashion)) {
       const styledCanvas = renderPixelHeroCanvas({

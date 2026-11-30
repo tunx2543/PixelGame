@@ -172,12 +172,10 @@ export function TitleScreen() {
     setIsLoadingSave(true)
     try {
       await flushCloudSave()
-      const [identity, list] = currentUser.emailVerified
-        ? await Promise.all([
-            ensureUserProfile(currentUser),
-            listAccountCharacters({ skipProfileSync: true }),
-          ])
-        : [await ensureUserProfile(currentUser), []]
+      const identity = await ensureUserProfile(currentUser)
+      const list = currentUser.emailVerified
+        ? await listAccountCharacters({ skipProfileSync: true })
+        : []
       setAccountIdentity(identity)
       const parsedUid = Number(identity.gameUid)
       const numericUid = identity.isGm

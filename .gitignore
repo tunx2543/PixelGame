@@ -2,8 +2,10 @@ node_modules/
 build/
 dist/
 coverage/
+.next/
 .DS_Store
 *.log
+*.tsbuildinfo
 .env*
 !.env.example
 
@@ -11,3 +13,4 @@ coverage/
 .open-next/
 .wrangler/
 .dev.vars*
+.playwright-cli/

@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { getOptionalClient } from '@/lib/supabase/client'
 import { ITEMS } from '@/lib/game/data'
 import { addItem, broadcastWorldNewsAction, closePanel, game, notify, saveGame } from '@/lib/game/engine'
 import { useGame } from '@/lib/game/use-game'
@@ -51,29 +50,6 @@ export function GachaPanel() {
       current.gold -= COST
       saveGame()
       notify()
-      void (async () => {
-        try {
-          const supabase = getOptionalClient()
-          if (!supabase) return
-          const { data } = await supabase.auth.getUser()
-          if (data.user) {
-            const { data: existing } = await supabase
-              .from('game_inventory')
-              .select('quantity')
-              .eq('user_id', data.user.id)
-              .eq('item_id', picked.itemId)
-              .maybeSingle()
-            await supabase.from('game_inventory').upsert({
-              user_id: data.user.id,
-              item_id: picked.itemId,
-              quantity: (existing?.quantity ?? 0) + 1,
-              updated_at: new Date().toISOString(),
-            })
-          }
-        } catch {
-          // Local save already persisted the rolled item.
-        }
-      })()
       const pickedName = ITEMS[picked.itemId]?.name ?? picked.itemId
       if (picked.rarity === 'แรร์') {
         void broadcastWorldNewsAction('gacha', `${current.name} สุ่มกาชาได้รับไอเทมแรร์ "${pickedName}"!`)

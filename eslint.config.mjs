@@ -2,7 +2,7 @@ import firebaseRulesPlugin from '@firebase/eslint-plugin-security-rules';
 
 export default [
   {
-    ignores: ['.next/**', 'node_modules/**', 'public/**'],
+    ignores: ['.next/**', '.open-next/**', '.wrangler/**', 'node_modules/**', 'public/**'],
   },
   firebaseRulesPlugin.configs['flat/recommended'],
 ];

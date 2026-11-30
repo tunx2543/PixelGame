@@ -1,8 +1,8 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "pixel-saga",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pixelgame",
   "main": ".open-next/worker.js",
-  "compatibility_date": "2026-11-27",
+  "compatibility_date": "2025-11-01",
   "compatibility_flags": [
     "nodejs_compat",
     "global_fetch_strictly_public"
@@ -11,13 +11,21 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  "version_metadata": {
-    "binding": "CF_VERSION_METADATA"
-  },
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "pixel-saga"
+      "service": "pixelgame"
     }
-  ]
+  ],
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "APP_URL": "https://pixelgame.ffsmilepay53.workers.dev",
+    "NEXT_PUBLIC_APP_URL": "https://pixelgame.ffsmilepay53.workers.dev",
+    "NEXT_PUBLIC_GAME_LAUNCHER_URL": "https://pixelgame.ffsmilepay53.workers.dev"
+  }
 }

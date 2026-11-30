@@ -412,7 +412,8 @@ export function SpriteModelCanvas({
       const petSig = mode === 'pet' ? `p${getPetVisualTier(petLevel, petStars)}` : ''
       const sig = `${effectiveAction}|${frame}|${hoverY}|${lungeOffset}|${slashBucket}|${auraBucket}|${rebirthCount}|${spiritStage}|${gmReady ? '1' : '0'}|${sheetId}|${sourceReady ? '1' : '0'}|${mMotionBucket}|${fashionSig}|${mountSig}|${petSig}|${canvas.width}x${canvas.height}`
 
-      const isPixelHero = Boolean(drawable.pixelHeroParams || drawable.canvas?.dataset?.pixelHero === '1')
+      const isPixelHero =
+        !drawable.sheetId && Boolean(drawable.pixelHeroParams || drawable.canvas?.dataset?.pixelHero === '1')
       if (sig !== lastSig) {
         lastSig = sig
         ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -423,15 +424,28 @@ export function SpriteModelCanvas({
 
         const hdScale = drawable.hdScale
         if (variant === 'portrait' && mode === 'job') {
-          const isSheet = Boolean(drawable.sheetId)
-          const baseCropW = gmReady ? 30 : isPixelHero ? 36 : isSheet ? 30 : 28
-          const baseCropH = gmReady ? 26 : isPixelHero ? 36 : isSheet ? 28 : 24
-          const cropW = Math.min(drawable.width, Math.round(baseCropW * hdScale))
-          const cropH = Math.min(drawable.height, Math.round(baseCropH * hdScale))
-          const sx = Math.max(0, Math.round((drawable.width - cropW) / 2))
           const hasWearableFashion = hasWearableFashionLoadout(fashion)
-          const rawSy = gmReady ? 7 : Math.round((isPixelHero ? 7 : isSheet ? 5 : 3) * hdScale)
-          const sy = hasWearableFashion ? Math.max(0, rawSy - Math.round((isPixelHero ? 2.5 : 1.5) * hdScale)) : rawSy
+          const sheetPortrait = drawable.sheetSpec?.portraitCrop
+          let sx: number
+          let sy: number
+          let cropW: number
+          let cropH: number
+          if (sheetPortrait) {
+            cropW = Math.min(drawable.width, sheetPortrait.sw)
+            cropH = Math.min(drawable.height, sheetPortrait.sh)
+            sx = Math.max(0, Math.min(drawable.width - cropW, sheetPortrait.sx))
+            const rawSheetSy = Math.max(0, Math.min(drawable.height - cropH, sheetPortrait.sy))
+            sy = hasWearableFashion ? Math.max(0, rawSheetSy - 8) : rawSheetSy
+          } else {
+            const isSheet = Boolean(drawable.sheetId)
+            const baseCropW = gmReady ? 30 : isPixelHero ? 36 : isSheet ? 30 : 28
+            const baseCropH = gmReady ? 26 : isPixelHero ? 36 : isSheet ? 28 : 24
+            cropW = Math.min(drawable.width, Math.round(baseCropW * hdScale))
+            cropH = Math.min(drawable.height, Math.round(baseCropH * hdScale))
+            sx = Math.max(0, Math.round((drawable.width - cropW) / 2))
+            const rawSy = gmReady ? 7 : Math.round((isPixelHero ? 7 : isSheet ? 5 : 3) * hdScale)
+            sy = hasWearableFashion ? Math.max(0, rawSy - Math.round((isPixelHero ? 2.5 : 1.5) * hdScale)) : rawSy
+          }
 
           if (hasWearableFashion && typeof document !== 'undefined') {
             if (!offscreenPortraitCanvas) {
@@ -471,8 +485,13 @@ export function SpriteModelCanvas({
             drawResolvedPortrait(ctx, drawable, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height)
           }
         } else {
-          const padW = canvas.width * (hasRebirth && showAura ? (rebirthCount >= 5 ? 0.54 : 0.66) : gmReady ? 0.98 : 0.9)
-          const padH = canvas.height * (hasRebirth && showAura ? (rebirthCount >= 5 ? 0.54 : 0.66) : gmReady ? 0.96 : 0.86)
+          const scaleBoost = drawable.sheetSpec?.previewScaleBoost ?? 1
+          const padW =
+            canvas.width *
+            Math.min(1.06, (hasRebirth && showAura ? (rebirthCount >= 5 ? 0.54 : 0.66) : gmReady ? 0.98 : 0.9) * scaleBoost)
+          const padH =
+            canvas.height *
+            Math.min(1.06, (hasRebirth && showAura ? (rebirthCount >= 5 ? 0.54 : 0.66) : gmReady ? 0.96 : 0.86) * scaleBoost)
           const computedScale =
             scale ??
             Math.max(0.4, Math.min(padW / Math.max(1, drawable.width), padH / Math.max(1, drawable.height)))
@@ -480,7 +499,10 @@ export function SpriteModelCanvas({
           const drawH = Math.round(drawable.height * computedScale)
 
           const centerX = Math.round(canvas.width / 2)
-          const baseFloorY = Math.round(canvas.height * (hasRebirth && showAura ? (rebirthCount >= 5 ? 0.81 : 0.84) : 0.89))
+          const baseFloorY = Math.round(
+            canvas.height *
+              (hasRebirth && showAura ? (rebirthCount >= 5 ? 0.81 : 0.84) : drawable.sheetSpec ? 0.91 : 0.89),
+          )
           const footPad =
             drawable.sheetSpec?.footPadFrac !== undefined
               ? Math.round(drawable.sheetSpec.footPadFrac * drawH)
@@ -588,10 +610,14 @@ export function SpriteModelCanvas({
             const worldToPreviewScale = drawW / Math.max(1, drawable.width / Math.max(1, drawable.hdScale))
             const seatPxX = Math.round(seat.x * worldToPreviewScale)
             const seatPxY = Math.round(-footPad + seat.y * worldToPreviewScale)
-            const riderH = Math.round(33 * worldToPreviewScale)
+            const riderWorldH = riderDrawable.sheetSpec?.worldHeight ?? 33
+            const riderH = Math.round(riderWorldH * worldToPreviewScale)
             const riderW = Math.round(riderH * (riderDrawable.width / Math.max(1, riderDrawable.height)))
             const riderClip = Math.round(riderH * seat.legClipRatio)
-            const riderFootOffset = Math.round(2 * worldToPreviewScale)
+            const riderFootOffset =
+              riderDrawable.sheetSpec?.footPadFrac !== undefined
+                ? Math.round(riderDrawable.sheetSpec.footPadFrac * riderH)
+                : Math.round(2 * worldToPreviewScale)
             const riderDx = Math.round(seatPxX - riderW / 2)
             const riderDy = Math.round(seatPxY - riderH + riderFootOffset)
             ctx.save()
@@ -688,7 +714,7 @@ export function SpriteModelCanvas({
       width={size}
       height={size}
       aria-label={label ?? `โมเดล 2D ${id}`}
-      className={`block shrink-0 ${mode === 'job' ? '[image-rendering:pixelated]' : ''} ${className}`}
+      className={`block shrink-0 ${mode === 'job' && normalizeJobId(id) !== 'novice' ? '[image-rendering:pixelated]' : ''} ${className}`}
       style={{ width: size, height: size }}
     />
   )

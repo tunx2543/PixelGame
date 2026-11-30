@@ -18,7 +18,6 @@ import {
   subscribeMyTopupSlipRequests,
 } from '@/lib/firebase/topup-requests'
 import { respondPartyInvite } from '@/lib/firebase/parties'
-import { getOptionalClient } from '@/lib/supabase/client'
 import {
   game,
   getStats,
@@ -38,7 +37,6 @@ export function SocialNotifications() {
   const [request, setRequest] = useState<PendingFriendRequest | null>(null)
   const [fbTrade, setFbTrade] = useState<TradeSessionRecord | null>(null)
   const [fbDuel, setFbDuel] = useState<DuelMatchRecord | null>(null)
-  const [trade, setTrade] = useState<{ id: number; userId: string } | null>(null)
   const [approvedSlips, setApprovedSlips] = useState<TopupSlipRequestRecord[]>([])
   const [gmPendingSlips, setGmPendingSlips] = useState<TopupSlipRequestRecord[]>([])
   const [slipBannerDismissed, setSlipBannerDismissed] = useState(false)
@@ -123,33 +121,7 @@ export function SocialNotifications() {
       }
     })
 
-    const supabase = getOptionalClient()
-    let active = true
-    let timer: number | null = null
-    if (supabase) {
-      const loadTrade = async () => {
-        try {
-          const { data: { user } } = await supabase.auth.getUser()
-          if (!user || !active) return
-          const { data: tradeRequest } = await supabase
-            .from('trade_requests')
-            .select('id, sender_id')
-            .eq('recipient_id', user.id)
-            .eq('status', 'pending')
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle()
-          if (active) setTrade(tradeRequest ? { id: tradeRequest.id, userId: tradeRequest.sender_id } : null)
-        } catch {
-          // Ignore transient network errors when polling optional trade notifications.
-        }
-      }
-      void loadTrade()
-      timer = window.setInterval(() => void loadTrade(), 3000)
-    }
-
     return () => {
-      active = false
       unsubSocial()
       unsubWhispers()
       unsubTrades()
@@ -157,14 +129,13 @@ export function SocialNotifications() {
       unsubMySlips()
       unsubGmSlips()
       unsubAuth()
-      if (timer !== null) window.clearInterval(timer)
     }
   }, [])
 
   const partyInvite = game.partyInvites[0] ?? null
   const showSlipNotif = !slipBannerDismissed && (approvedSlips.length > 0 || gmPendingSlips.length > 0)
 
-  if (!request && !trade && !fbTrade && !fbDuel && !partyInvite && !showSlipNotif) return null
+  if (!request && !fbTrade && !fbDuel && !partyInvite && !showSlipNotif) return null
 
   const respond = async (decision: 'accepted' | 'declined') => {
     if (!request) return
@@ -272,22 +243,6 @@ export function SocialNotifications() {
       setFbDuel(null)
       notify()
     }
-  }
-
-  const acceptTrade = async () => {
-    if (!trade) return
-    const supabase = getOptionalClient()
-    if (!supabase) return
-    const { data, error } = await supabase.rpc('respond_trade_request', { trade_id: trade.id })
-    if (error || !data) {
-      game.chat.push({ id: Date.now(), type: 'error', text: 'เปิดคำขอแลกเปลี่ยนไม่สำเร็จ' })
-      notify()
-      return
-    }
-    game.tradeId = trade.id
-    game.tradeTargetId = trade.userId
-    setTrade(null)
-    openPanel('trade')
   }
 
   return (
@@ -413,13 +368,6 @@ export function SocialNotifications() {
             <button type="button" className="pixel-button primary px-2 py-1.5 text-[10px]" onClick={() => void respondFbDuel('active')}>รับคำท้า!</button>
             <button type="button" className="pixel-button secondary px-2 py-1.5 text-[10px]" onClick={() => void respondFbDuel('declined')}>ปฏิเสธ</button>
           </div>
-        </div>
-      )}
-      {trade && (
-        <div className="rounded-xl border border-accent/50 bg-background/95 p-3 shadow-2xl backdrop-blur">
-          <p className="text-[10px] font-bold tracking-[0.15em] text-accent">คำขอแลกเปลี่ยน</p>
-          <p className="mt-1 text-xs text-foreground">ผู้เล่นต้องการแลกเปลี่ยนไอเท็มกับคุณ</p>
-          <button type="button" className="pixel-button primary mt-2 w-full px-2 py-1.5 text-[10px]" onClick={() => void acceptTrade()}>เปิดหน้าต่างแลกเปลี่ยน</button>
         </div>
       )}
     </div>

@@ -127,7 +127,7 @@ const ACTION_THAI: Record<SpriteAction, string> = {
 
 function getJobTraitTags(jobId: string): string[] {
   const map: Record<string, string[]> = {
-    novice: ['เกราะเหล็ก Wayfarer + ผ้าพันคอและผ้าคลุมแดง', 'ผมน้ำตาลเข้มฟู + รองเท้าบูทนักเดินทาง', 'ดาบยาวขอบทอง + โมเดล Pixel Art 2D ใหม่'],
+    novice: ['เกราะ Gunmetal Wayfarer + ผ้าคลุมแดง HD 2D', 'Idle/Walk 4 ทิศ + Slash/Ultimate Skill/Victory', 'ดาบยาวขอบทอง + รองรับแฟชั่นปีกและออร่า'],
     swordsman: ['เกราะเงิน-ทอง Vanguard แต่งขนหมาป่าขาวที่บ่า', 'โล่กางเขนขอบทอง + ผ้าคลุมขาว', 'ค้อนสงครามทองคำ + ทักษะฟันกระแทก'],
     mage: ['อาภรณ์ Arcanist ม่วง-ทอง', 'ตำราเวทอัญมณี + ออร่าคริสตัลม่วง', 'คทาผลึกอเมทิสต์ + เวทวงกว้าง'],
     archer: ['ฮู้ดและผ้าคลุม Windstalker สีเขียวมรกต', 'ซองลูกธนูสะพายหลัง', 'คันธนูมรกต + ทักษะฝนธนู'],
@@ -428,7 +428,11 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
           <div className="mmorpg-showcase-card flex flex-col items-center justify-between p-2.5">
             <div className="flex w-full items-center justify-between text-[10px]">
               <span className="border border-primary/40 bg-primary/15 px-1.5 py-0.5 font-semibold text-primary">
-                {selectedJobEntry.job.tier === 0 ? 'คลาส 0 (เริ่มต้น)' : `คลาส ${selectedJobEntry.job.tier}`}
+                {selectedJobEntry.job.id === 'novice'
+                  ? 'HD 2D ใหม่ • คลาส 0'
+                  : selectedJobEntry.job.tier === 0
+                    ? 'คลาส 0 (เริ่มต้น)'
+                    : `คลาส ${selectedJobEntry.job.tier}`}
               </span>
               <span className="text-accent">
                 {action === 'auto' ? ACTION_THAI[liveAutoPhase] : ACTION_THAI[action]}
@@ -1155,7 +1159,11 @@ export function ModelGalleryView({ compact = false }: { compact?: boolean }) {
                   <span className="font-semibold text-primary">
                     {job.tier === 0 ? 'T0 เริ่มต้น' : `T${job.tier}`}
                   </span>
-                  {isBespoke ? (
+                  {job.id === 'novice' ? (
+                    <span className="border border-amber-400/60 bg-amber-500/20 px-1 py-0.2 text-[9px] font-bold text-amber-200">
+                      HD 2D ใหม่ • Lv.{job.reqLevel}
+                    </span>
+                  ) : isBespoke ? (
                     <span className="border border-emerald-400/50 bg-emerald-500/15 px-1 py-0.2 text-[9px] font-bold text-emerald-300">
                       2D ใหม่ • Lv.{job.reqLevel}
                     </span>

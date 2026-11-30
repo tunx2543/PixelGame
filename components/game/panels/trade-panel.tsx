@@ -3,14 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { auth as firebaseAuth } from '@/lib/firebase/client'
 import { subscribeTradeSession } from '@/lib/firebase/mmo-online'
-import { getOptionalClient } from '@/lib/supabase/client'
 import {
   applyCompletedTradeAction,
   closePanel,
   game,
-  loadCloudGame,
   notify,
-  saveGame,
 } from '@/lib/game/engine'
 import { cancelTradeRequest, updateTradeOffer, type TradeOfferSnapshot } from '@/lib/game/social'
 import { useGame } from '@/lib/game/use-game'
@@ -124,67 +121,8 @@ export function TradePanel() {
       return () => unsub()
     }
 
-    const supabase = getOptionalClient()
-    if (!supabase) {
-      setStatus('ระบบแลกเปลี่ยนออนไลน์ยังไม่พร้อมใช้งาน')
-      return
-    }
-    let active = true
-    let completedApplied = false
-    let loading = false
-    const refreshTrade = async () => {
-      if (!active || loading) return
-      loading = true
-      try {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (!user) return
-        const { data, error } = await supabase
-          .from('trade_requests')
-          .select('sender_id, recipient_id, status, offer')
-          .eq('id', tradeId)
-          .maybeSingle()
-        if (error || !data || !active) return
-        const nextSide = data.sender_id === user.id ? 'sender' : 'recipient'
-        const nextOffer = { ...EMPTY_OFFER, ...(data.offer as Partial<TradeOfferSnapshot>) }
-        setSide(nextSide)
-        setTradeStatus(data.status)
-        setOffer(nextOffer)
-        if (!goldDraftIsDirty.current) setGoldDraft(String(nextSide === 'sender' ? nextOffer.senderGold : nextOffer.recipientGold))
-        if (data.status === 'cancelled' || data.status === 'declined') {
-          game.chat.push({ id: Date.now(), type: 'system', text: 'อีกฝ่ายปิดการแลกเปลี่ยนแล้ว' })
-          closePanel()
-          return
-        }
-        if (data.status === 'completed' && !completedApplied) {
-          const latest = await loadCloudGame()
-          if (latest && active && game.p) {
-            completedApplied = true
-            game.p.inventory = latest.inventory
-            game.p.gold = latest.gold
-            game.p.ownedGemItems = latest.ownedGemItems
-            game.p.equippedGemFashion = latest.equippedGemFashion
-            game.p.equippedGemCompanion = latest.equippedGemCompanion
-            saveGame()
-            setStatus('แลกเปลี่ยนสำเร็จและอัปเดตข้อมูลแล้ว')
-            notify()
-          }
-        } else if (data.status === 'pending') {
-          setStatus('รออีกฝ่ายยอมรับคำขอแลกเปลี่ยน')
-        } else if (data.status === 'completed') {
-          setStatus('แลกเปลี่ยนสำเร็จแล้ว')
-        } else {
-          setStatus('เลือกไอเท็มที่ต้องการเสนอ')
-        }
-      } finally {
-        loading = false
-      }
-    }
-    void refreshTrade()
-    const timer = window.setInterval(() => void refreshTrade(), 1200)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
+    setStatus('ระบบแลกเปลี่ยนออนไลน์ยังไม่พร้อมใช้งาน')
+    return undefined
   }, [tradeId])
 
   const sync = async (nextItems: string[], nextGemItems: string[], nextReady: boolean) => {
@@ -211,18 +149,6 @@ export function TradePanel() {
     if (result.ok) {
       goldDraftIsDirty.current = false
       setGoldDraft(String(offeredGold))
-    }
-    if (!isFirebaseTrade) {
-      const completedSave = result.completed ? await loadCloudGame() : null
-      const savedData = completedSave ?? result.saveData
-      if (savedData && game.p) {
-        game.p.inventory = savedData.inventory
-        game.p.gold = savedData.gold
-        game.p.ownedGemItems = savedData.ownedGemItems
-        game.p.equippedGemFashion = savedData.equippedGemFashion
-        game.p.equippedGemCompanion = savedData.equippedGemCompanion
-        saveGame()
-      }
     }
     if (!result.ok) game.chat.push({ id: Date.now(), type: 'error', text: result.message })
     if (result.completed) setTradeStatus('completed')

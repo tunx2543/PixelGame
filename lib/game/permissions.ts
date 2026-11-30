@@ -1,12 +1,15 @@
 import type { User } from 'firebase/auth'
 
 export const GM_EMAIL = 'ffsmilepay53@gmail.com'
-export const TOPUP_ADMIN_EMAILS = ['ffsmilepay53@gmail.com'] as const
+export const GM_EMAILS = ['ffsmilepay53@gmail.com', 'berlinxsirith6@gmail.com'] as const
+export const TOPUP_ADMIN_EMAILS = ['ffsmilepay53@gmail.com', 'berlinxsirith6@gmail.com'] as const
 export const PERMANENT_GM_GAME_UID = '0000'
 export const PERMANENT_GM_UID = 0
 
 export function isGmEmail(email: string | null | undefined): boolean {
-  return typeof email === 'string' && email.trim().toLowerCase() === GM_EMAIL
+  if (typeof email !== 'string') return false
+  const norm = email.trim().toLowerCase()
+  return (GM_EMAILS as readonly string[]).includes(norm)
 }
 
 export function isGmAccountUser(user: Pick<User, 'email' | 'emailVerified'> | null | undefined): boolean {

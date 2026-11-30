@@ -27,13 +27,16 @@ import { getPetVisualTier } from './pet-follow'
 import { getCatalogMonsterAtlas, hasCatalogMonsterAtlas } from './catalog-sprites'
 import {
   drawSheetFrameSpec,
+  getHeroSheetFrameSpec,
   getMonsterSheetFrameSpec,
   getMountSheetFrameSpec,
   getNpcSheetFrameSpec,
   getPetSheetFrameSpec,
   MOUNT_FOOT_PAD_FRAC,
   PET_FOOT_PAD_FRAC,
+  preloadHeroSheet,
   preloadPetSpriteSheet,
+  resolveHeroSheetSpec,
   type SheetFrameDrawSpec,
 } from './sprite-sheets'
 
@@ -337,6 +340,18 @@ export function drawResolvedPortrait(
   }
 }
 
+export function hasBodyFashionOverride(fashion?: FashionLoadoutInput | null): boolean {
+  if (!fashion) return false
+  return Boolean(
+    fashion.costume ||
+      fashion.hat ||
+      fashion.hair ||
+      fashion.pants ||
+      fashion.shoes ||
+      fashion.accessory,
+  )
+}
+
 export function resolveHumanDrawable(
   colors: HumanColors,
   dir: Dir,
@@ -363,6 +378,35 @@ export function resolveHumanDrawable(
       fashion,
       timeSec,
     }
+    const requestedAction: SpriteAction = attacking ? 'attack' : actionOverride ?? (frame > 0 ? 'walk' : 'idle')
+    const hdSheetSpec = resolveHeroSheetSpec(colors.jobId)
+    const allowHdSheet = Boolean(hdSheetSpec && !hasBodyFashionOverride(fashion))
+
+    if (allowHdSheet && hdSheetSpec) {
+      if (typeof document !== 'undefined') {
+        preloadHeroSheet(colors.jobId)
+        const sheetFrameIdx =
+          requestedAction === 'attack' || requestedAction === 'skill'
+            ? (attackFrameOverride ?? frame)
+            : frame
+        const frameSpec = getHeroSheetFrameSpec(colors.jobId, dir, requestedAction, sheetFrameIdx)
+        if (frameSpec) {
+          return {
+            ...sheetSpecToResolvedDrawable(frameSpec),
+            pixelHeroParams,
+          }
+        }
+      } else {
+        return {
+          width: hdSheetSpec.frameWidth,
+          height: hdSheetSpec.frameHeight,
+          hdScale: hdSheetSpec.hdScale,
+          sheetId: hdSheetSpec.id,
+          pixelHeroParams,
+        }
+      }
+    }
+
     if (typeof document !== 'undefined') {
       const canvas = renderPixelHeroCanvas(pixelHeroParams)
       return {

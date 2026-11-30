@@ -1,6 +1,6 @@
 {
   "firestore": {
-    "database": "ai-studio-pixelgame-202f940e-b62c-41a3-a300-bb9e8bb1a4f2",
+    "database": "ai-studio-pixelgame-06e54012-d39e-4851-a98c-2675879ea0ec",
     "rules": "firestore.rules"
   }
 }

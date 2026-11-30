@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import firebaseConfig from '@/firebase-applet-config.json'
-import { GM_EMAIL } from '@/lib/game/permissions'
+import { isGmEmail } from '@/lib/game/permissions'
 import { getPremiumProduct } from '@/lib/game/premium/catalog'
 import { VIP_TIERS, getEffectiveVipBonuses, getVipTierDef } from '@/lib/game/premium/vip'
 import type { PremiumProduct, VipState, VipTierId } from '@/lib/game/premium/types'
@@ -112,7 +112,7 @@ export async function verifyFirebaseBearerToken(token: string): Promise<Verified
 
   const email = typeof payload.email === 'string' ? payload.email : null
   const emailVerified = Boolean(payload.email_verified)
-  const isGm = Boolean(emailVerified && email && email.trim().toLowerCase() === GM_EMAIL)
+  const isGm = Boolean(emailVerified && isGmEmail(email))
 
   return {
     uid: payload.sub,

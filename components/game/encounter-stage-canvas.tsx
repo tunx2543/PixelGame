@@ -352,6 +352,21 @@ export function EncounterStageCanvas({
                     : Math.sin(t * 1.4) > 0.96
                       ? -1
                       : Math.floor(t * (ph === 'FIGHTING' ? 3.2 : 2.2)) % 4
+          const extV2 = sanitizeExtV2(s.extV2)
+          const prem = sanitizePremiumState(s.premium, {
+            characterId: 'slot_1',
+            diamonds: s.diamonds ?? 0,
+            ownedGemItems: s.ownedGemItems,
+            equippedGemFashion: s.equippedGemFashion,
+            unlockedCosmetics: extV2.unlockedCosmetics,
+            equippedWing: extV2.equippedWing,
+            equippedWeaponSkin: extV2.equippedWeaponSkin,
+          })
+          const stageLoadout = resolveFashionLoadoutFromSave({
+            premium: prem,
+            equippedGemFashion: s.equippedGemFashion,
+            extV2,
+          })
           const styledJobColors = jobHumanColors(job.id, job.colors, false)
           const heroDrawable = resolveHumanDrawable(
             styledJobColors,
@@ -362,16 +377,27 @@ export function EncounterStageCanvas({
             heroStrike,
             heroAction,
             heroAttackFrame,
+            stageLoadout,
+            t,
           )
           const isGmEpic = Boolean(heroDrawable.gmReady)
           const heroHd = heroDrawable.hdScale
-          const heroTargetHeight = isGmEpic ? 112 : 82
+          const heroTargetHeight = heroDrawable.sheetSpec?.worldHeight
+            ? Math.round(82 * (heroDrawable.sheetSpec.worldHeight / 33))
+            : isGmEpic
+              ? 112
+              : 82
           const heroScale = isGmEpic
             ? Math.max(1.5, Math.min(3.0, heroTargetHeight / Math.max(1, heroDrawable.height)))
             : heroTargetHeight / Math.max(1, heroDrawable.height)
           const hw = heroDrawable.width * heroScale
           const hh = heroDrawable.height * heroScale
-          const heroFootOffset = isGmEpic ? 9 * heroScale : 2 * heroScale * heroHd
+          const heroFootOffset =
+            heroDrawable.sheetSpec?.footPadFrac !== undefined
+              ? heroDrawable.sheetSpec.footPadFrac * hh
+              : isGmEpic
+                ? 9 * heroScale
+                : 2 * heroScale * heroHd
 
           // Hero shadow
           ctx.fillStyle = 'rgba(0,0,0,0.36)'
@@ -391,22 +417,6 @@ export function EncounterStageCanvas({
               layer: 'back',
             })
           }
-
-          const extV2 = sanitizeExtV2(s.extV2)
-          const prem = sanitizePremiumState(s.premium, {
-            characterId: 'slot_1',
-            diamonds: s.diamonds ?? 0,
-            ownedGemItems: s.ownedGemItems,
-            equippedGemFashion: s.equippedGemFashion,
-            unlockedCosmetics: extV2.unlockedCosmetics,
-            equippedWing: extV2.equippedWing,
-            equippedWeaponSkin: extV2.equippedWeaponSkin,
-          })
-          const stageLoadout = resolveFashionLoadoutFromSave({
-            premium: prem,
-            equippedGemFashion: s.equippedGemFashion,
-            extV2,
-          })
 
           ctx.save()
           if (ph === 'DEFEAT') ctx.globalAlpha = 0.45

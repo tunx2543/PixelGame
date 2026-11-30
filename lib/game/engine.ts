@@ -29,7 +29,6 @@ import {
 } from './wing-gacha'
 import type { Dir } from './sprites'
 import { GM_ACTIVE_SKILLS } from './gm-sprite'
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/client'
 import { auth as firebaseAuth } from '@/lib/firebase/client'
 import {
   commitAtomicTopupToCloud,
@@ -485,25 +484,7 @@ export async function resolveGameUid(userId: string): Promise<number | undefined
     }
   }
   if (activeAccountUid !== undefined) return activeAccountUid
-  if (pendingGameUid?.userId === userId) return pendingGameUid.promise
-
-  const promise = (async () => {
-    try {
-      const { data, error } = await createClient().rpc('get_or_create_game_uid')
-      if (error || typeof data !== 'number' || !Number.isSafeInteger(data) || data < 0) return undefined
-      if (activeAccountUserId === userId) activeAccountUid = data
-      return data
-    } catch {
-      return undefined
-    }
-  })()
-  pendingGameUid = { userId, promise }
-
-  try {
-    return await promise
-  } finally {
-    if (pendingGameUid?.promise === promise) pendingGameUid = null
-  }
+  return undefined
 }
 export const INV_SIZE = 40
 export const STORAGE_SIZE = 60
@@ -10423,34 +10404,6 @@ async function saveCloudGame(p: SaveData) {
   } catch {
     // Keep local save intact if Firestore sync fails temporarily.
   }
-
-  try {
-    const supabase = createClient()
-    const { data: auth } = await supabase.auth.getUser()
-    if (!auth.user) return
-
-    if (activeAccountUserId && activeAccountUserId !== auth.user.id) return
-    const uid = await resolveGameUid(auth.user.id)
-    const { data: currentAuth } = await supabase.auth.getUser()
-    if (uid === undefined || currentAuth.user?.id !== auth.user.id) return
-
-    setGameAccountIdentity(auth.user.id, uid)
-    p.uid = uid
-    p.gm = uid === PERMANENT_GM_UID
-    localStorage.setItem(localSaveKey(), JSON.stringify(p))
-    await supabase.from('game_players').upsert({
-      user_id: auth.user.id,
-      display_name: p.name,
-      class_id: p.jobId,
-      save_data: p,
-      x: p.x,
-      y: p.y,
-      level: p.level,
-      last_seen: new Date().toISOString(),
-    })
-  } catch {
-    // Guest saves remain available locally when cloud sync is unavailable.
-  }
 }
 
 export async function listAccountCharacters(options?: {
@@ -10515,40 +10468,8 @@ export async function loadCloudGame() {
     // Fall back to local save if Firestore query fails.
   }
 
-  if (!isSupabaseConfigured()) {
-    setGameAccountIdentity(null)
-    return readSave()
-  }
-
-  try {
-    const supabase = createClient()
-    const { data: auth } = await supabase.auth.getUser()
-    if (!auth.user) {
-      setGameAccountIdentity(null)
-      return readSave()
-    }
-
-    setGameAccountIdentity(auth.user.id)
-    const uid = await resolveGameUid(auth.user.id)
-    const { data: currentAuth } = await supabase.auth.getUser()
-    if (currentAuth.user?.id !== auth.user.id) return null
-    const { data, error } = await supabase
-      .from('game_players')
-      .select('save_data')
-      .eq('user_id', auth.user.id)
-      .maybeSingle()
-    if (data?.save_data && typeof data.save_data === 'object') {
-      return { ...(data.save_data as SaveData), uid, gm: uid === PERMANENT_GM_UID }
-    }
-
-    const accountSave = readSave()
-    if (accountSave) return accountSave
-    if (error) return null
-    return claimLegacySave(auth.user.id)
-  } catch {
-    setGameAccountIdentity(null)
-    return readSave()
-  }
+  setGameAccountIdentity(null)
+  return readSave()
 }
 
 export function readSave(): SaveData | null {

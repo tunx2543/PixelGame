@@ -2709,3 +2709,112 @@ export function renderPixelHeroCanvas(opts: {
 
   return canvas
 }
+
+export function renderFashionOverlayCanvas(opts: {
+  dir: Dir
+  action?: SpriteAction
+  frame: number
+  fashion: FashionLoadoutInput | null | undefined
+  phase: 'behind' | 'overBack'
+  part?: 'aura' | 'backAndWings' | 'all'
+  timeSec?: number
+}): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || !opts.fashion) return null
+  const { dir, action, frame, fashion, phase, part = 'all', timeSec = 0 } = opts
+  const wantAura = phase === 'behind' && (part === 'all' || part === 'aura')
+  const wantBackWings = part === 'all' || part === 'backAndWings'
+  const hasRelevant =
+    phase === 'behind'
+      ? Boolean((wantAura && fashion.aura) || (wantBackWings && dir !== 'up' && (fashion.wings || fashion.back)))
+      : Boolean(wantBackWings && dir === 'up' && (fashion.wings || fashion.back))
+  if (!hasRelevant) return null
+
+  const pose = resolveHeroPoseFrame(action, frame, 'sword', action === 'attack', frame)
+  const animTick = fashion.aura || fashion.wings ? Math.floor(timeSec * 8) % 6 : 0
+  const key = `fashov|${phase}|${part}|${dir}|${pose.action}|${pose.frameIdx}|${wantAura ? (fashion.aura ?? '') : ''}|${wantBackWings ? (fashion.wings ?? '') : ''}|${wantBackWings ? (fashion.back ?? '') : ''}|${animTick}`
+  const hit = pixelHeroCanvasCache.get(key)
+  if (hit && hit.width > 0 && hit.height > 0) {
+    pixelHeroCanvasCache.delete(key)
+    pixelHeroCanvasCache.set(key, hit)
+    return hit
+  }
+
+  const g = new PixelGrid(PIXEL_HERO_GRID_SIZE, PIXEL_HERO_GRID_SIZE)
+  const vfx = new PixelGrid(PIXEL_HERO_GRID_SIZE, PIXEL_HERO_GRID_SIZE)
+  const sideView = dir === 'left' || dir === 'right'
+  const isUp = dir === 'up'
+  const cx = 36 + (sideView ? pose.leanX : 0)
+  const footY = 66
+  const torsoY = 36 + pose.bobY
+
+  if (phase === 'behind') {
+    if (wantAura) {
+      drawAuraPixels(vfx, fashion.aura, cx, footY, pose.frameIdx, Math.floor(timeSec * 8))
+    }
+    if (wantBackWings && !isUp) {
+      drawBackFashion(g, vfx, fashion.back, cx, torsoY, sideView, isUp, pose.sway)
+      drawPixelWings(g, vfx, fashion.wings, cx, torsoY, sideView, isUp, pose, Math.floor(timeSec * 8))
+    }
+  } else if (wantBackWings && isUp) {
+    drawBackFashion(g, vfx, fashion.back, cx, torsoY, sideView, isUp, pose.sway)
+    drawPixelWings(g, vfx, fashion.wings, cx, torsoY, sideView, isUp, pose, Math.floor(timeSec * 8))
+  }
+
+  const finalBody = dir === 'left' ? g.mirrorHorizontally() : g
+  const finalVfx = dir === 'left' ? vfx.mirrorHorizontally() : vfx
+
+  const canvas = document.createElement('canvas')
+  canvas.width = PIXEL_HERO_CANVAS_SIZE
+  canvas.height = PIXEL_HERO_CANVAS_SIZE
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingEnabled = false
+
+  ctx.fillStyle = INK
+  for (let y = 0; y < finalBody.h; y++) {
+    for (let x = 0; x < finalBody.w; x++) {
+      if (finalBody.get(x, y)) continue
+      if (
+        finalBody.get(x - 1, y) ||
+        finalBody.get(x + 1, y) ||
+        finalBody.get(x, y - 1) ||
+        finalBody.get(x, y + 1)
+      ) {
+        ctx.fillRect(x * PIXEL_HERO_SCALE, y * PIXEL_HERO_SCALE, PIXEL_HERO_SCALE, PIXEL_HERO_SCALE)
+      }
+    }
+  }
+  for (let y = 0; y < finalBody.h; y++) {
+    for (let x = 0; x < finalBody.w; x++) {
+      const col = finalBody.pixels[y][x]
+      if (!col) continue
+      ctx.fillStyle = col
+      ctx.fillRect(x * PIXEL_HERO_SCALE, y * PIXEL_HERO_SCALE, PIXEL_HERO_SCALE, PIXEL_HERO_SCALE)
+    }
+  }
+  for (let y = 0; y < finalVfx.h; y++) {
+    for (let x = 0; x < finalVfx.w; x++) {
+      const col = finalVfx.pixels[y][x]
+      if (!col) continue
+      ctx.fillStyle = col
+      ctx.fillRect(x * PIXEL_HERO_SCALE, y * PIXEL_HERO_SCALE, PIXEL_HERO_SCALE, PIXEL_HERO_SCALE)
+    }
+  }
+
+  pixelHeroCanvasCache.set(key, canvas)
+  while (pixelHeroCanvasCache.size > MAX_PIXEL_HERO_CACHE) {
+    const oldestKey = pixelHeroCanvasCache.keys().next().value
+    if (oldestKey === undefined) break
+    const oldest = pixelHeroCanvasCache.get(oldestKey)
+    pixelHeroCanvasCache.delete(oldestKey)
+    if (oldest) {
+      try {
+        oldest.width = 0
+        oldest.height = 0
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return canvas
+}
+

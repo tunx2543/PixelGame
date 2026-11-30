@@ -172,18 +172,32 @@ export function SkillVfxPreview({
         isHeroCasting ? heroPoseFrame : undefined,
       )
       const isGmEpic = Boolean(heroDrawable.gmReady)
-      const isPixelHero = Boolean(heroDrawable.pixelHeroParams || heroDrawable.canvas?.dataset?.pixelHero === '1')
+      const isPixelHero =
+        !heroDrawable.sheetId && Boolean(heroDrawable.pixelHeroParams || heroDrawable.canvas?.dataset?.pixelHero === '1')
       const heroHd = heroDrawable.hdScale
+      const heroTargetH = heroDrawable.sheetSpec?.worldHeight
+        ? 88 * (heroDrawable.sheetSpec.worldHeight / 33)
+        : 88
       const heroScale = isGmEpic
         ? 2.35
-        : isPixelHero
-          ? 88 / Math.max(1, heroDrawable.height)
-          : 1.95 / Math.max(1, heroHd)
+        : heroDrawable.sheetSpec
+          ? heroTargetH / Math.max(1, heroDrawable.height)
+          : isPixelHero
+            ? 88 / Math.max(1, heroDrawable.height)
+            : 1.95 / Math.max(1, heroHd)
       const hw = Math.round(heroDrawable.width * heroScale)
       const hh = Math.round(heroDrawable.height * heroScale)
-      const footOffset = isGmEpic ? 18 : isPixelHero ? 8 : 4
+      const footOffset =
+        heroDrawable.sheetSpec?.footPadFrac !== undefined
+          ? Math.round(heroDrawable.sheetSpec.footPadFrac * hh)
+          : isGmEpic
+            ? 18
+            : isPixelHero
+              ? 8
+              : 4
       ctx.save()
-      if (isPixelHero) ctx.imageSmoothingEnabled = false
+      ctx.imageSmoothingEnabled = !isPixelHero
+      if (!isPixelHero) ctx.imageSmoothingQuality = 'medium'
       drawResolvedDrawable(ctx, heroDrawable, Math.round(heroX + lungeX - hw / 2), Math.round(floorY - hh + footOffset), hw, hh)
       ctx.restore()
 
