@@ -1971,6 +1971,111 @@ function drawTorsoAndArmor(
   }
 }
 
+function drawClassFinishDetails(
+  g: PixelGrid,
+  cx: number,
+  torsoY: number,
+  sideView: boolean,
+  isUp: boolean,
+  jobId: string,
+  pal: HeroPalette,
+): void {
+  if (isUp) {
+    g.px(cx - 5, torsoY + 5, pal.bodyHi)
+    g.px(cx + 5, torsoY + 5, pal.bodyDark)
+    g.rect(cx - 1, torsoY + 9, 3, 2, pal.accentDark)
+    return
+  }
+
+  if (sideView) {
+    g.px(cx + 4, torsoY + 4, pal.bodyHi)
+    g.px(cx + 3, torsoY + 6, pal.accentHi)
+    g.px(cx + 2, torsoY + 8, pal.bodyDark)
+    return
+  }
+
+  const y = torsoY + 5
+  const accent = pal.accent
+  const highlight = pal.accentHi
+  const shadow = pal.accentDark
+
+  switch (jobId) {
+    case 'novice':
+      g.px(cx, y - 1, highlight)
+      g.rect(cx - 1, y, 3, 3, accent)
+      g.px(cx, y + 1, highlight)
+      break
+    case 'swordsman':
+      g.rect(cx - 1, y - 1, 3, 5, pal.gold)
+      g.rect(cx, y, 1, 3, '#f8fafc')
+      break
+    case 'mage':
+    case 'wicked_necromancer':
+    case 'sinister':
+      g.px(cx, y - 2, highlight)
+      g.px(cx - 1, y - 1, accent)
+      g.px(cx + 1, y - 1, accent)
+      g.px(cx, y, highlight)
+      g.px(cx - 1, y + 1, shadow)
+      g.px(cx + 1, y + 1, shadow)
+      break
+    case 'archer':
+      g.px(cx - 2, y, pal.bodyHi)
+      g.px(cx - 1, y - 1, highlight)
+      g.px(cx, y, accent)
+      g.px(cx + 1, y + 1, highlight)
+      g.px(cx + 2, y, pal.bodyDark)
+      break
+    case 'cleric':
+    case 'the_king':
+      g.rect(cx - 1, y - 2, 3, 5, pal.gold)
+      g.rect(cx - 2, y - 1, 5, 3, pal.gold)
+      g.px(cx, y, highlight)
+      break
+    case 'merchant':
+      g.oval(cx, y, 2, 2, pal.gold)
+      g.px(cx, y, highlight)
+      break
+    case 'thief':
+      g.line(cx - 2, y - 2, cx + 2, y + 2, '#cbd5e1', 1)
+      g.line(cx + 2, y - 2, cx - 2, y + 2, '#94a3b8', 1)
+      g.px(cx, y, accent)
+      break
+    case 'kensei':
+      g.line(cx - 3, y - 1, cx, y + 2, pal.gold, 1)
+      g.line(cx + 3, y - 1, cx, y + 2, pal.gold, 1)
+      g.px(cx, y - 2, highlight)
+      break
+    case 'iron_fist':
+      g.line(cx - 2, y - 1, cx, y + 2, pal.skinHi, 1)
+      g.line(cx + 2, y - 1, cx, y + 2, pal.skinHi, 1)
+      g.px(cx, y, accent)
+      break
+    case 'templar':
+      g.rect(cx - 2, y - 2, 5, 4, pal.gold)
+      g.px(cx, y - 1, highlight)
+      g.px(cx, y + 1, pal.body)
+      break
+    case 'nekobaku':
+      g.rect(cx - 2, y - 1, 2, 4, '#22c55e')
+      g.rect(cx + 1, y, 2, 3, '#4ade80')
+      g.px(cx - 2, y - 2, pal.goldHi)
+      g.px(cx + 1, y - 1, pal.goldHi)
+      break
+    case 'mamushi':
+      g.px(cx, y - 2, highlight)
+      g.px(cx - 1, y - 1, accent)
+      g.px(cx + 1, y - 1, accent)
+      g.px(cx, y, pal.goldHi)
+      g.px(cx - 1, y + 1, shadow)
+      g.px(cx + 1, y + 1, shadow)
+      break
+  }
+
+  g.px(cx - 6, torsoY + 3, pal.bodyHi)
+  g.px(cx + 6, torsoY + 3, pal.bodyDark)
+}
+
 function drawHeadAndFace(
   g: PixelGrid,
   cx: number,
@@ -2497,6 +2602,7 @@ export function buildHeroPixelFrame(opts: {
 
   // 6. Torso & Bespoke Class Armor / Costume
   drawTorsoAndArmor(g, cx, torsoY, sideView, isUp, jobId, pal, pose, fashion)
+  drawClassFinishDetails(g, cx, torsoY, sideView, isUp, jobId, pal)
 
   // 7. Head, Face, Hair & Headgear
   drawHeadAndFace(g, cx, headY, sideView, isUp, jobId, pal, pose)
