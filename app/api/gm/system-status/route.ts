@@ -4,7 +4,6 @@ import { getGmEventsStorePersistenceMode } from '@/lib/server/gm-events-store'
 import { getPatchNotesStorePersistenceMode } from '@/lib/server/patch-notes-store'
 import { isPersistentPremiumSecretConfigured, resolveActorFromRequest } from '@/lib/server/premium-security'
 import { getRedeemStorePersistenceMode } from '@/lib/server/redeem-codes-store'
-import { isCloudflareWorkersRuntime } from '@/lib/server/runtime-store'
 import { getServerTopupDiagnostics } from '@/lib/server/topup-gateway'
 import { getTopupStorePersistenceMode } from '@/lib/server/topup-store'
 
@@ -26,7 +25,6 @@ export async function GET(req: Request) {
     )
   }
 
-  const isCloudflareWorkers = isCloudflareWorkersRuntime()
   const premiumTxSecretConfigured = isPersistentPremiumSecretConfigured()
   const persistence = {
     topupStore: getTopupStorePersistenceMode(),
@@ -37,12 +35,7 @@ export async function GET(req: Request) {
 
   const warnings: string[] = []
   if (!premiumTxSecretConfigured) {
-    warnings.push('PREMIUM_TX_SECRET is not configured — isolate fallback HMAC key will reset across Workers isolates.')
-  }
-  if (isCloudflareWorkers) {
-    warnings.push(
-      'Running on Cloudflare Workers stateless isolates — global stores (GM events, redeem codes, slip queue, Stripe webhooks) use in-isolate/ephemeral cache until external KV/Durable Object/Firestore Admin bindings are configured.',
-    )
+    warnings.push('PREMIUM_TX_SECRET is not configured — using process-local ephemeral HMAC fallback key.')
   }
 
   return NextResponse.json(
@@ -51,7 +44,8 @@ export async function GET(req: Request) {
       firebaseProjectId: firebaseConfig.projectId,
       firestoreDatabaseId: firebaseConfig.firestoreDatabaseId,
       runtime: {
-        isCloudflareWorkers,
+        provider: 'ai-studio',
+        isCloudflareWorkers: false,
         premiumTxSecretConfigured,
         persistence,
         warnings,

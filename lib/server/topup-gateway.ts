@@ -147,7 +147,7 @@ export function getServerTopupDiagnostics() {
     promptPayConfigured: Boolean(ppId),
     merchantQrReady: Boolean(ppId || (stored?.enabled && stored.customQrDataUrl)),
     premiumSecretConfigured: isPersistentPremiumSecretConfigured(),
-    appUrlConfigured: Boolean(getRuntimeEnv('NEXT_PUBLIC_APP_URL')),
+    appUrlConfigured: Boolean(getRuntimeEnv('NEXT_PUBLIC_APP_URL') || getRuntimeEnv('APP_URL')),
   }
 }
 
@@ -162,7 +162,7 @@ export async function getServerTopupDiagnosticsDurable(bearerToken?: string | nu
     promptPayConfigured: Boolean(ppId),
     merchantQrReady: Boolean(ppId || (stored?.enabled && stored.customQrDataUrl)),
     premiumSecretConfigured: isDurableTxSecretReady(),
-    appUrlConfigured: Boolean(getRuntimeEnv('NEXT_PUBLIC_APP_URL')),
+    appUrlConfigured: Boolean(getRuntimeEnv('NEXT_PUBLIC_APP_URL') || getRuntimeEnv('APP_URL')),
   }
 }
 
@@ -300,7 +300,7 @@ export async function createStripeCheckoutSession(input: {
     getRuntimeEnv('NEXT_PUBLIC_APP_URL') ||
     getRuntimeEnv('APP_URL') ||
     input.originUrl ||
-    'https://pixelgame.ffsmilepay53.workers.dev'
+    'http://localhost:3000'
   ).replace(/\/$/, '')
   const successUrl = `${baseOrigin}/?topup_session_id={CHECKOUT_SESSION_ID}&topup_order=${encodeURIComponent(orderId)}`
   const cancelUrl = `${baseOrigin}/?topup_cancelled=1`

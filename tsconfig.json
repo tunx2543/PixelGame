@@ -36,9 +36,6 @@
     "**/*.tsx"
   ],
   "exclude": [
-    "node_modules",
-    ".next",
-    ".open-next",
-    ".wrangler"
+    "node_modules"
   ]
 }
