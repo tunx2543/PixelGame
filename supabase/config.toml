@@ -11,5 +11,5 @@ major_version = 17
 
 [auth]
 enabled = true
-site_url = "https://pixelgame.ffsmilepay53.workers.dev"
-additional_redirect_urls = ["https://pixelgame.ffsmilepay53.workers.dev/**"]
+site_url = "https://pixelgame-txk8.onrender.com"
+additional_redirect_urls = ["https://pixelgame-txk8.onrender.com/**"]
