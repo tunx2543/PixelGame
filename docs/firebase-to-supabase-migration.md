@@ -41,7 +41,7 @@ Configure Google as an external provider in the Supabase Dashboard:
 
 - Provider: Google
 - Supabase callback URL: `https://fzyvkuvndeinywphtior.supabase.co/auth/v1/callback`
-- Add the deployed game origin to Supabase Auth URL Configuration / Redirect URLs, including `https://pixelgame.ffsmilepay53.workers.dev/auth/callback`
+- Set the game site URL to `https://pixelgame-txk8.onrender.com` and add `https://pixelgame-txk8.onrender.com/**` to Supabase Auth URL Configuration / Redirect URLs.
 - Add the Supabase callback URL to the Google OAuth Web client authorized redirect URIs.
 - Store the Google OAuth client secret in Supabase provider settings only. Never commit it or expose it as a `NEXT_PUBLIC_*` variable.
 
@@ -49,6 +49,7 @@ Application environment:
 
 - `NEXT_PUBLIC_SUPABASE_URL=https://fzyvkuvndeinywphtior.supabase.co`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<Supabase publishable key>`
+- Set `APP_URL` and `NEXT_PUBLIC_APP_URL` to `https://pixelgame-txk8.onrender.com` in the Render service environment.
 
 ## Remaining work before production cutover
 
