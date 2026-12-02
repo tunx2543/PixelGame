@@ -1,12 +1,12 @@
 {
-  "projectId": "ai-studio-applet-webapp-62a66",
-  "appId": "1:370753686680:web:faae88b66c601b7c0e94ed",
-  "apiKey": "AIzaSyA_VKOkQVNDOrioDjGynoBCoSAfecxVzPw",
-  "authDomain": "ai-studio-applet-webapp-62a66.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-pixelgame-5c041778-92c4-4a8d-a833-81f889557826",
-  "storageBucket": "ai-studio-applet-webapp-62a66.firebasestorage.app",
-  "messagingSenderId": "370753686680",
+  "projectId": "utility-zoo-tg33w",
+  "appId": "1:359694569933:web:472a377a5211db9d087484",
+  "apiKey": "AIzaSyBbZal96J2SNQ_rLxHufxeOsLX2s1XSeZ8",
+  "authDomain": "utility-zoo-tg33w.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "utility-zoo-tg33w.firebasestorage.app",
+  "messagingSenderId": "359694569933",
   "measurementId": "",
-  "oAuthClientId": "370753686680-uc1datv0e52kr8b3ic9j8rfivi52q9g6.apps.googleusercontent.com",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }
