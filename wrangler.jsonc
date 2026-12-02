@@ -24,8 +24,8 @@
     "enabled": true
   },
   "vars": {
-    "APP_URL": "https://pixelgame.ffsmilepay53.workers.dev",
-    "NEXT_PUBLIC_APP_URL": "https://pixelgame.ffsmilepay53.workers.dev",
-    "NEXT_PUBLIC_GAME_LAUNCHER_URL": "https://pixelgame.ffsmilepay53.workers.dev"
+    "APP_URL": "https://pixelgame-txk8.onrender.com",
+    "NEXT_PUBLIC_APP_URL": "https://pixelgame-txk8.onrender.com",
+    "NEXT_PUBLIC_GAME_LAUNCHER_URL": "https://pixelgame-txk8.onrender.com"
   }
 }
