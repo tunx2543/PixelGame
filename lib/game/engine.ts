@@ -8027,6 +8027,8 @@ export async function sandboxGrantDiamondsAction(
     })
     say('loot', `★ [GM Sandbox] เติมเพชรทดลอง +${apiRes.data.amount.toLocaleString()} D (คงเหลือ ${p.diamonds.toLocaleString()} D)`)
     saveGame()
+    // Ensure the GM grant reaches the same cloud character record read by the premium shop.
+    await flushCloudSave()
     notify()
     return { ok: true, message: apiRes.data.message, balance: p.diamonds, txId: txRes.tx?.txId }
   } finally {
