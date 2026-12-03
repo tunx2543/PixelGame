@@ -159,10 +159,21 @@ export function TitleScreen() {
       // save remains available and is reconciled when the selected character loads;
       // waiting here can stall the title screen during the diamond-save cooldown.
       void flushCloudSave()
-      const identity = await ensureUserProfile(currentUser)
-      const list = currentUser.emailVerified
+      // Load the character list alongside profile synchronization. Existing
+      // accounts already have an owner profile, so both server requests can run
+      // concurrently. If the profile was not present yet, retry the list after
+      // ensureUserProfile creates it (Firestore rules require that owner record).
+      const identityPromise = ensureUserProfile(currentUser)
+      const listPromise = currentUser.emailVerified
+        ? listAccountCharacters({ skipProfileSync: true }).then(
+            (value) => ({ value, error: null as unknown }),
+            (error: unknown) => ({ value: null, error }),
+          )
+        : Promise.resolve({ value: [] as CloudCharacterRecord[], error: null as unknown })
+      const [identity, initialList] = await Promise.all([identityPromise, listPromise])
+      const list = initialList.error
         ? await listAccountCharacters({ skipProfileSync: true })
-        : []
+        : (initialList.value ?? [])
       setAccountIdentity(identity)
       const parsedUid = Number(identity.gameUid)
       const numericUid = identity.isGm
@@ -172,7 +183,10 @@ export function TitleScreen() {
           : undefined
       setGameAccountIdentity(currentUser.uid, numericUid, identity.gameUid, identity.isGm)
       if (list.length === 0) {
-        const migrated = await loadCloudGame()
+        const migrated = await loadCloudGame({
+          skipProfileSync: true,
+          knownCharacters: list,
+        })
         if (migrated) {
           const updatedList = await listAccountCharacters({ skipProfileSync: true })
           setCloudChars(updatedList)
