@@ -72,8 +72,9 @@ test('all 15 class palettes follow the art-directed class color specifications',
   }
 })
 
-test('all 60 class skills resolve VFX specs cleanly and every class exposes basic, special, and ultimate tiers', () => {
+test('all 60 class skills and 15 basic attacks resolve unique per-class VFX specs cleanly', () => {
   let totalSkills = 0
+  const basicStyles = new Set<string>()
   for (const jobId of ALL_JOB_IDS) {
     const job = JOBS[jobId]
     assert.ok(job, `missing JOBS entry for ${jobId}`)
@@ -82,6 +83,8 @@ test('all 60 class skills resolve VFX specs cleanly and every class exposes basi
     const basicSpec = getBasicAttackVfxSpec(jobId)
     assert.equal(basicSpec.tier, 'basic')
     assert.equal(basicSpec.jobId, jobId)
+    assert.ok(!basicStyles.has(basicSpec.style), `duplicate basic style for ${jobId}: ${basicSpec.style}`)
+    basicStyles.add(basicSpec.style)
     assert.equal(getCombatVfxDurationMs(jobId, null), Math.round(CLASS_COMBAT_VFX_PROFILES[jobId].basic.durationSec * 1000))
 
     const tiersSeen = new Set<string>()
@@ -104,6 +107,7 @@ test('all 60 class skills resolve VFX specs cleanly and every class exposes basi
     assert.ok(tiersSeen.has('special'), `${jobId} missing special tier skill`)
     assert.ok(tiersSeen.has('ultimate'), `${jobId} missing ultimate tier skill`)
   }
+  assert.equal(basicStyles.size, 15)
   assert.equal(totalSkills, 60)
 })
 

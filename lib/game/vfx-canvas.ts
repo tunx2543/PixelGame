@@ -10,6 +10,17 @@ import {
   resolveRebirthAuraSpec,
   type SkillVfxStyle,
 } from './vfx-specs'
+import {
+  drawAdditiveGlow,
+  drawFeatheredShockwave,
+  drawModernMagicSeal,
+  drawOpticalFlare,
+  drawTaperedCrescentSlash,
+  drawVelocitySpark,
+  drawVolumetricBeam,
+  mixWithWhite,
+  rgba,
+} from './vfx-textures'
 
 export interface RebirthAuraDrawOptions {
   x: number
@@ -32,23 +43,7 @@ function drawStarSparkle(
   alpha: number,
 ) {
   if (alpha <= 0.02) return
-  const r = Math.max(1.4, size)
-  const arm = r * 1.45
-  ctx.save()
-  ctx.globalAlpha = alpha
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.moveTo(x, y - arm)
-  ctx.lineTo(x + r * 0.28, y - r * 0.28)
-  ctx.lineTo(x + arm, y)
-  ctx.lineTo(x + r * 0.28, y + r * 0.28)
-  ctx.lineTo(x, y + arm)
-  ctx.lineTo(x - r * 0.28, y + r * 0.28)
-  ctx.lineTo(x - arm, y)
-  ctx.lineTo(x - r * 0.28, y - r * 0.28)
-  ctx.closePath()
-  ctx.fill()
-  ctx.restore()
+  drawOpticalFlare(ctx, x, y, Math.max(2.6, size * 1.9), color, '#ffffff', alpha, 0, true)
 }
 
 function drawFloatingCrystal(
@@ -64,11 +59,16 @@ function drawFloatingCrystal(
   if (alpha <= 0.02) return
   const w = Math.max(2, size * 0.54)
   const h = Math.max(3.4, size * 0.95)
+  drawAdditiveGlow(ctx, x, y, h * 1.65, outerColor, innerColor, alpha * 0.45, true)
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(tilt)
   ctx.globalAlpha = alpha
-  ctx.fillStyle = outerColor
+  const grad = ctx.createLinearGradient(-w, -h, w, h)
+  grad.addColorStop(0, innerColor)
+  grad.addColorStop(0.5, outerColor)
+  grad.addColorStop(1, rgba(outerColor, 0.72))
+  ctx.fillStyle = grad
   ctx.beginPath()
   ctx.moveTo(0, -h)
   ctx.lineTo(w, 0)
@@ -77,16 +77,19 @@ function drawFloatingCrystal(
   ctx.closePath()
   ctx.fill()
 
-  // Bright top-left facet highlight
-  ctx.fillStyle = innerColor
-  ctx.globalAlpha = alpha * 0.85
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.fillStyle = rgba(innerColor, 0.72)
   ctx.beginPath()
-  ctx.moveTo(0, -h * 0.86)
+  ctx.moveTo(0, -h * 0.88)
   ctx.lineTo(w * 0.45, -h * 0.04)
   ctx.lineTo(0, h * 0.48)
   ctx.lineTo(-w * 0.62, 0)
   ctx.closePath()
   ctx.fill()
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+  ctx.lineWidth = Math.max(0.65, w * 0.14)
+  ctx.stroke()
   ctx.restore()
 }
 
@@ -103,13 +106,17 @@ function drawCrystalSpire(
   alpha: number,
 ) {
   if (alpha <= 0.02) return
+  drawAdditiveGlow(ctx, x, groundY - h * 0.45, h * 0.72, midColor, highlightColor, alpha * 0.32, true)
   ctx.save()
   ctx.translate(x, groundY)
   ctx.rotate(tilt)
   ctx.globalAlpha = alpha
 
-  // Main spire body
-  ctx.fillStyle = darkColor
+  const spireGrad = ctx.createLinearGradient(-w * 0.5, -h, w * 0.5, 0)
+  spireGrad.addColorStop(0, mixWithWhite(midColor, 0.35))
+  spireGrad.addColorStop(0.45, midColor)
+  spireGrad.addColorStop(1, darkColor)
+  ctx.fillStyle = spireGrad
   ctx.beginPath()
   ctx.moveTo(-w * 0.55, 0)
   ctx.lineTo(-w * 0.35, -h * 0.65)
@@ -119,8 +126,8 @@ function drawCrystalSpire(
   ctx.closePath()
   ctx.fill()
 
-  // Luminous mid facet
-  ctx.fillStyle = midColor
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.fillStyle = rgba(midColor, 0.55)
   ctx.beginPath()
   ctx.moveTo(0, -h)
   ctx.lineTo(w * 0.38, -h * 0.58)
@@ -129,9 +136,8 @@ function drawCrystalSpire(
   ctx.closePath()
   ctx.fill()
 
-  // Crisp highlight edge
   ctx.strokeStyle = highlightColor
-  ctx.lineWidth = Math.max(0.9, w * 0.16)
+  ctx.lineWidth = Math.max(0.9, w * 0.15)
   ctx.beginPath()
   ctx.moveTo(-w * 0.35, -h * 0.65)
   ctx.lineTo(0, -h)
@@ -155,27 +161,28 @@ function drawDetailedWings(
   ctx.save()
 
   if (variant === 'monarch_violet') {
-    const wingSpan = rx * 1.65
+    const wingSpan = rx * 1.72
     if (!disableGlow) {
-      ctx.shadowColor = '#a855f7'
-      ctx.shadowBlur = Math.max(6, rx * 0.72)
+      drawAdditiveGlow(ctx, x, wingBaseY, wingSpan * 0.95, '#a855f7', '#f5d0fe', 0.35 * alphaScale, true)
     }
 
     for (const side of [-1, 1] as const) {
-      // 5 dramatic dark-violet monarch feathers curving outward & downward
       for (let f = 0; f < 5; f++) {
         const ratio = f / 4
         const spread = 1 - ratio * 0.34
         const tipX = x + side * wingSpan * spread
-        const tipY = wingBaseY - h * (0.28 - ratio * 0.32) + flap * (1 + ratio * 0.25)
+        const tipY = wingBaseY - h * (0.3 - ratio * 0.34) + flap * (1 + ratio * 0.25)
         const ctrlX = x + side * wingSpan * (0.58 - ratio * 0.14)
-        const ctrlY = wingBaseY - h * (0.42 - ratio * 0.28) + flap * 0.6
+        const ctrlY = wingBaseY - h * (0.44 - ratio * 0.28) + flap * 0.6
 
-        ctx.globalAlpha = (0.86 - ratio * 0.12) * alphaScale
-        ctx.fillStyle = f % 2 === 0 ? '#4c1d95' : '#2e1065'
-        ctx.strokeStyle = f < 2 ? '#e879f9' : '#a855f7'
-        ctx.lineWidth = Math.max(0.9, rx * 0.07)
+        const fGrad = ctx.createLinearGradient(x, wingBaseY, tipX, tipY)
+        fGrad.addColorStop(0, f % 2 === 0 ? '#2e1065' : '#1e1b4b')
+        fGrad.addColorStop(0.55, '#6b21a8')
+        fGrad.addColorStop(1, f < 2 ? '#e879f9' : '#a855f7')
 
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.globalAlpha = (0.88 - ratio * 0.1) * alphaScale
+        ctx.fillStyle = fGrad
         ctx.beginPath()
         ctx.moveTo(x + side * rx * 0.16, wingBaseY + ratio * h * 0.1)
         ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY)
@@ -187,35 +194,43 @@ function drawDetailedWings(
         )
         ctx.closePath()
         ctx.fill()
+
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = f < 2 ? 'rgba(245,208,254,0.85)' : 'rgba(192,132,252,0.65)'
+        ctx.lineWidth = Math.max(0.85, rx * 0.065)
         ctx.stroke()
       }
 
-      // Glowing violet upper wing crest rib
-      ctx.globalAlpha = 0.92 * alphaScale
+      // Luminous upper crest arc
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = 0.9 * alphaScale
       ctx.strokeStyle = '#f5d0fe'
-      ctx.lineWidth = Math.max(1.1, rx * 0.09)
+      ctx.lineWidth = Math.max(1.1, rx * 0.085)
       ctx.beginPath()
       ctx.moveTo(x + side * rx * 0.14, wingBaseY)
       ctx.quadraticCurveTo(
         x + side * wingSpan * 0.52,
-        wingBaseY - h * 0.38 + flap * 0.6,
+        wingBaseY - h * 0.4 + flap * 0.6,
         x + side * wingSpan * 0.95,
-        wingBaseY - h * 0.24 + flap,
+        wingBaseY - h * 0.25 + flap,
       )
       ctx.stroke()
     }
   } else {
-    // Tier 6: Radiant White-Gold Celestial Angel Wings
-    const wingSpan = rx * 1.82
+    // Tier 6: Radiant White-Gold Celestial Angel Wings with luminous feather tips
+    const wingSpan = rx * 1.86
     if (!disableGlow) {
-      ctx.shadowColor = '#fbbf24'
-      ctx.shadowBlur = Math.max(8, rx * 0.85)
+      drawAdditiveGlow(ctx, x, wingBaseY, wingSpan, '#fbbf24', '#ffffff', 0.38 * alphaScale, true)
     }
 
     for (const side of [-1, 1] as const) {
-      // Back golden aura fan
-      ctx.globalAlpha = 0.42 * alphaScale
-      ctx.fillStyle = '#fbbf24'
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = 0.36 * alphaScale
+      const auraGrad = ctx.createLinearGradient(x, wingBaseY, x + side * wingSpan, wingBaseY - h * 0.35)
+      auraGrad.addColorStop(0, 'rgba(254,240,138,0.7)')
+      auraGrad.addColorStop(0.6, 'rgba(251,191,36,0.45)')
+      auraGrad.addColorStop(1, 'rgba(251,191,36,0)')
+      ctx.fillStyle = auraGrad
       ctx.beginPath()
       ctx.moveTo(x + side * rx * 0.15, wingBaseY)
       ctx.quadraticCurveTo(
@@ -233,7 +248,6 @@ function drawDetailedWings(
       ctx.closePath()
       ctx.fill()
 
-      // 5 primary soaring white-cream angel wing feathers + golden trim
       for (let f = 0; f < 5; f++) {
         const ratio = f / 4
         const spread = 1 - ratio * 0.3
@@ -242,11 +256,14 @@ function drawDetailedWings(
         const ctrlX = x + side * wingSpan * (0.58 - ratio * 0.1)
         const ctrlY = wingBaseY - h * (0.55 - ratio * 0.32) + flap * 0.65
 
-        ctx.globalAlpha = (0.94 - ratio * 0.1) * alphaScale
-        ctx.fillStyle = f < 3 ? '#fffbeb' : '#fef08a'
-        ctx.strokeStyle = '#fbbf24'
-        ctx.lineWidth = Math.max(0.9, rx * 0.065)
+        const fGrad = ctx.createLinearGradient(x, wingBaseY, tipX, tipY)
+        fGrad.addColorStop(0, '#fef08a')
+        fGrad.addColorStop(0.5, '#fffbeb')
+        fGrad.addColorStop(1, '#ffffff')
 
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.globalAlpha = (0.94 - ratio * 0.1) * alphaScale
+        ctx.fillStyle = fGrad
         ctx.beginPath()
         ctx.moveTo(x + side * rx * 0.15, wingBaseY + ratio * h * 0.08)
         ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY)
@@ -258,6 +275,10 @@ function drawDetailedWings(
         )
         ctx.closePath()
         ctx.fill()
+
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = 'rgba(253,224,71,0.75)'
+        ctx.lineWidth = Math.max(0.85, rx * 0.06)
         ctx.stroke()
       }
     }
@@ -279,19 +300,17 @@ function drawCrownHalo(
 ) {
   const bob = Math.sin(t * 3.1) * (h * 0.025)
   ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
 
   if (variant === 'monarch_violet') {
     const cy = headY + h * 0.08 + bob
     const archR = rx * 0.78
     if (!disableGlow) {
-      ctx.shadowColor = '#c084fc'
-      ctx.shadowBlur = Math.max(6, rx * 0.65)
+      drawAdditiveGlow(ctx, x, cy, archR * 1.15, '#a855f7', '#f5d0fe', 0.42 * alphaScale, true)
     }
-    ctx.globalAlpha = 0.88 * alphaScale
-    ctx.strokeStyle = '#d8b4fe'
+    ctx.globalAlpha = 0.9 * alphaScale
+    ctx.strokeStyle = '#e9d5ff'
     ctx.lineWidth = Math.max(1.3, rx * 0.1)
-
-    // Gothic royal crown crest arch behind head
     ctx.beginPath()
     ctx.arc(x, cy + archR * 0.35, archR, Math.PI * 1.15, Math.PI * 1.85)
     ctx.stroke()
@@ -302,7 +321,6 @@ function drawCrownHalo(
     ctx.arc(x, cy + archR * 0.35, archR * 0.78, Math.PI * 1.18, Math.PI * 1.82)
     ctx.stroke()
 
-    // 3 royal diamond crown prongs
     for (const offsetAng of [-0.42, 0, 0.42]) {
       const ang = -Math.PI / 2 + offsetAng
       const px = x + Math.cos(ang) * archR * 1.06
@@ -310,58 +328,22 @@ function drawCrownHalo(
       drawFloatingCrystal(ctx, px, py, Math.max(2.6, rx * 0.22), '#a855f7', '#f5d0fe', offsetAng * 0.8, 0.92 * alphaScale)
     }
   } else {
-    // Tier 6: Golden Sun-Cross Celestial Halo
+    // Tier 6: Radiant Golden Sun-Cross Celestial Halo
     const cy = headY - h * 0.02 + bob
-    const ringR = Math.max(4, rx * 0.42)
+    const ringR = Math.max(4, rx * 0.44)
     if (!disableGlow) {
-      ctx.shadowColor = '#fbbf24'
-      ctx.shadowBlur = Math.max(8, rx * 0.75)
+      drawAdditiveGlow(ctx, x, cy, ringR * 2.2, '#fbbf24', '#ffffff', 0.52 * alphaScale, true)
     }
 
-    // Outer radiant sun ring
-    ctx.globalAlpha = 0.94 * alphaScale
-    ctx.strokeStyle = '#fbbf24'
-    ctx.lineWidth = Math.max(1.4, rx * 0.11)
-    ctx.beginPath()
-    ctx.arc(x, cy, ringR, 0, Math.PI * 2)
-    ctx.stroke()
-
-    // Inner bright halo ring
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = Math.max(0.9, rx * 0.055)
-    ctx.beginPath()
-    ctx.arc(x, cy, ringR * 0.7, 0, Math.PI * 2)
-    ctx.stroke()
-
-    // Cardinal celestial cross rays
-    const ray = ringR * 1.65
-    ctx.fillStyle = '#fef08a'
-    ctx.beginPath()
-    ctx.moveTo(x, cy - ray)
-    ctx.lineTo(x + ringR * 0.22, cy - ringR * 0.22)
-    ctx.lineTo(x + ray, cy)
-    ctx.lineTo(x + ringR * 0.22, cy + ringR * 0.22)
-    ctx.lineTo(x, cy + ray)
-    ctx.lineTo(x - ringR * 0.22, cy + ringR * 0.22)
-    ctx.lineTo(x - ray, cy)
-    ctx.lineTo(x - ringR * 0.22, cy - ringR * 0.22)
-    ctx.closePath()
-    ctx.fill()
-
-    drawStarSparkle(ctx, x, cy, ringR * 0.55, '#ffffff', 0.98 * alphaScale)
+    drawFeatheredShockwave(ctx, x, cy, ringR, ringR, '#fbbf24', '#ffffff', 0.94 * alphaScale, Math.max(1.2, rx * 0.1))
+    drawOpticalFlare(ctx, x, cy, ringR * 1.75, '#fde047', '#ffffff', 0.92 * alphaScale, t * 0.35, true)
   }
 
   ctx.restore()
 }
 
 /**
- * Draws the 6 distinct rebirth visual aura tiers matching the ascension progression:
- * - Tier 1: Light blue magic circle, gentle vertical light rays, 1 orbit ring & star sparkles
- * - Tier 2: Double arcane circle, vertical beams, 2 diagonal energy ribbons & 2 floating crystals
- * - Tier 3: Triple layered circle, dense aura beams, 3 vortex ribbons & 4 floating crystals
- * - Tier 4: Radiant blue-gold magic circle, intense energy sphere & 6 floating crystals
- * - Tier 5: Violet monarch wings, crown crest halo, erupting amethyst crystal spires & purple wisps
- * - Tier 6: Radiant white-gold celestial seraph wings, sun-cross halo & golden crystal light blades
+ * Draws the 6 distinct modern 2D rebirth visual aura tiers matching the ascension progression.
  */
 export function drawRebirthAura(
   ctx: CanvasRenderingContext2D,
@@ -385,117 +367,93 @@ export function drawRebirthAura(
 
   ctx.save()
 
-  // ---------------- BACK LAYER (ground magic circle, light beams, wings, back ribbons, back spires) ----------------
+  // ---------------- BACK LAYER ----------------
   if (layer === 'all' || layer === 'back') {
-    const pulse = (0.7 + Math.sin(t * 4.4) * 0.14) * aScale
+    const pulse = (0.72 + Math.sin(t * 4.4) * 0.14) * aScale
 
-    // Soft elliptical aura floor glow (skip gradient allocation in low-glow mode)
-    if (!disableGlow) {
-      ctx.save()
-      ctx.translate(opts.x, groundY)
-      ctx.scale(1, cRy / Math.max(1, cRx))
-      const floorGlow = ctx.createRadialGradient(0, 0, cRx * 0.1, 0, 0, cRx * 1.15)
-      floorGlow.addColorStop(0, tier === 6 ? 'rgba(254, 240, 138, 0.42)' : tier === 5 ? 'rgba(216, 180, 254, 0.36)' : 'rgba(125, 211, 252, 0.32)')
-      floorGlow.addColorStop(0.65, tier === 6 ? 'rgba(251, 191, 36, 0.18)' : tier === 5 ? 'rgba(168, 85, 247, 0.2)' : 'rgba(56, 189, 248, 0.16)')
-      floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.globalAlpha = pulse
-      ctx.fillStyle = floorGlow
-      ctx.beginPath()
-      ctx.arc(0, 0, cRx * 1.15, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
-    }
+    // Soft additive floor glow wash
+    ctx.save()
+    ctx.translate(opts.x, groundY)
+    ctx.scale(1, cRy / Math.max(1, cRx))
+    drawAdditiveGlow(ctx, 0, 0, cRx * 1.28, spec.primaryColor, spec.coreAccentColor, pulse * (disableGlow ? 0.28 : 0.54), true)
+    ctx.restore()
 
-    // Vertical celestial light column & rising curtain rays
+    // Volumetric celestial light column & rising curtain rays
     if (spec.hasAstralPillar && !disableGlow) {
-      const colH = h * (0.95 + tier * 0.08)
-      const colW = cRx * (0.95 + tier * 0.06)
-      const colGrad = ctx.createLinearGradient(opts.x, groundY - colH, opts.x, groundY)
-      colGrad.addColorStop(0, 'rgba(255, 255, 255, 0)')
-      colGrad.addColorStop(0.55, tier === 6 ? 'rgba(253, 224, 71, 0.16)' : tier === 5 ? 'rgba(192, 132, 252, 0.18)' : 'rgba(125, 211, 252, 0.16)')
-      colGrad.addColorStop(1, tier === 6 ? 'rgba(251, 191, 36, 0.3)' : tier === 5 ? 'rgba(168, 85, 247, 0.28)' : 'rgba(56, 189, 248, 0.26)')
-      ctx.globalAlpha = (0.45 + tier * 0.07) * aScale
-      ctx.fillStyle = colGrad
-      ctx.fillRect(Math.round(opts.x - colW * 0.5), Math.round(groundY - colH), Math.round(colW), Math.round(colH))
+      const colH = h * (0.98 + tier * 0.08)
+      const colHalfW = cRx * (0.48 + tier * 0.04)
+      drawVolumetricBeam(
+        ctx,
+        opts.x,
+        groundY - colH,
+        groundY,
+        colHalfW,
+        spec.primaryColor,
+        spec.coreAccentColor,
+        (0.32 + tier * 0.05) * aScale,
+      )
 
-      // Crisp rising vertical light rays
-      ctx.strokeStyle = spec.secondaryColor
-      ctx.lineWidth = Math.max(0.8, rx * 0.055)
+      // Rising soft velocity light streams
       for (let b = 0; b < spec.beamCount; b++) {
         const bxNorm = ((b / Math.max(1, spec.beamCount - 1)) - 0.5) * 1.45
         const bx = opts.x + bxNorm * cRx * 0.72
         const phase = (t * 0.8 + b * 0.37) % 1
-        const beamH = h * (0.55 + Math.sin(t * 2.5 + b) * 0.18)
-        const baseY = groundY - phase * h * 0.12
-        ctx.globalAlpha = (0.24 + Math.sin(phase * Math.PI) * 0.28) * aScale
-        ctx.beginPath()
-        ctx.moveTo(bx, baseY)
-        ctx.lineTo(bx, baseY - beamH)
-        ctx.stroke()
+        const beamH = h * (0.42 + Math.sin(t * 2.5 + b) * 0.15)
+        const baseY = groundY - phase * h * 0.25
+        drawVelocitySpark(
+          ctx,
+          bx,
+          baseY - beamH * 0.35,
+          -Math.PI / 2,
+          beamH * 0.7,
+          Math.max(0.9, rx * 0.065),
+          spec.secondaryColor,
+          '#ffffff',
+          (0.28 + Math.sin(phase * Math.PI) * 0.34) * aScale,
+        )
       }
     }
 
-    // Concentric arcane ground rings + geometric star polygons
-    if (!disableGlow) {
-      ctx.shadowColor = spec.glowColor
-      ctx.shadowBlur = Math.max(5, rx * (0.45 + tier * 0.07))
-    }
-
-    ctx.globalAlpha = (0.76 + tier * 0.03) * aScale
-    ctx.strokeStyle = spec.primaryColor
-    ctx.lineWidth = Math.max(1.2, rx * 0.1)
-    ctx.beginPath()
-    ctx.ellipse(opts.x, groundY, cRx, cRy, 0, 0, Math.PI * 2)
-    ctx.stroke()
-
-    ctx.globalAlpha = 0.72 * aScale
-    ctx.strokeStyle = tier === 4 ? '#fef08a' : spec.secondaryColor
-    ctx.lineWidth = Math.max(0.9, rx * 0.065)
-    ctx.beginPath()
-    ctx.ellipse(opts.x, groundY, cRx * 0.74, cRy * 0.74, 0, 0, Math.PI * 2)
-    ctx.stroke()
+    // Modern high-DPI isometric rotating arcane floor seal
+    const sealSides = tier >= 6 ? 8 : tier === 5 ? 6 : tier >= 3 ? 6 : 4
+    const innerSides = tier >= 4 ? 4 : 0
+    drawModernMagicSeal(
+      ctx,
+      opts.x,
+      groundY,
+      cRx * 1.02,
+      cRy * 1.02,
+      spec.primaryColor,
+      tier === 4 ? '#fef08a' : spec.secondaryColor,
+      sealSides,
+      innerSides,
+      t * 0.45,
+      (0.76 + tier * 0.04) * aScale,
+    )
 
     if (spec.ringCount >= 3) {
-      ctx.globalAlpha = 0.65 * aScale
-      ctx.strokeStyle = spec.coreAccentColor
-      ctx.lineWidth = Math.max(0.8, rx * 0.05)
-      ctx.beginPath()
-      ctx.ellipse(opts.x, groundY, cRx * 0.5, cRy * 0.5, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawFeatheredShockwave(
+        ctx,
+        opts.x,
+        groundY,
+        cRx * 0.54,
+        cRy * 0.54,
+        spec.coreAccentColor,
+        '#ffffff',
+        0.55 * aScale,
+        Math.max(0.8, rx * 0.06),
+      )
     }
 
-    // Star / Hexagram / Octagram geometry inside floor circle for Tier 3+
-    if (tier >= 3) {
-      const polySides = tier === 5 ? 3 : 4
-      const offsets = tier === 5 ? [0, Math.PI / 3] : [0, Math.PI / 4]
-      ctx.globalAlpha = (tier >= 5 ? 0.62 : 0.45) * aScale
-      ctx.strokeStyle = tier === 4 ? '#fef08a' : spec.secondaryColor
-      ctx.lineWidth = Math.max(0.8, rx * 0.055)
-      for (const off of offsets) {
-        ctx.beginPath()
-        for (let k = 0; k <= polySides; k++) {
-          const ang = t * 0.48 + off + (k * Math.PI * 2) / polySides
-          const px = opts.x + Math.cos(ang) * cRx * 0.88
-          const py = groundY + Math.sin(ang) * cRy * 0.88
-          if (k === 0) ctx.moveTo(px, py)
-          else ctx.lineTo(px, py)
-        }
-        ctx.stroke()
-      }
-    }
-
-    // Rotating perimeter sigil ticks
-    ctx.fillStyle = spec.coreAccentColor
-    const tickSize = Math.max(1.6, rx * 0.13)
+    // Orbiting luminous optical star nodes around perimeter (replacing square fillRect ticks)
     for (let i = 0; i < spec.runeCount; i++) {
       const ang = t * 0.9 + (i * Math.PI * 2) / spec.runeCount
       const px = opts.x + Math.cos(ang) * cRx * 0.96
       const py = groundY + Math.sin(ang) * cRy * 0.96
-      ctx.globalAlpha = 0.82 * aScale
-      ctx.fillRect(Math.round(px - tickSize / 2), Math.round(py - tickSize / 2), Math.round(tickSize), Math.round(tickSize))
+      drawOpticalFlare(ctx, px, py, Math.max(2.2, rx * 0.2), spec.secondaryColor, '#ffffff', 0.86 * aScale, ang, true)
     }
 
-    // Wings behind character (Tier 5 dark-violet monarch / Tier 6 white-gold seraphim)
+    // Wings behind character (Tier 5 & Tier 6)
     if (spec.hasWings && spec.wingVariant !== 'none') {
       drawDetailedWings(ctx, opts.x, opts.y - h * 0.56, rx, h, t, spec.wingVariant, aScale, disableGlow)
     }
@@ -519,14 +477,12 @@ export function drawRebirthAura(
     }
   }
 
-  // ---------------- FRONT LAYER (halo crown above head, outer side crystals & perimeter star sparkles) ----------------
+  // ---------------- FRONT LAYER ----------------
   if (layer === 'all' || layer === 'front') {
-    // Crown / Celestial Sun-Cross Halo strictly above the head (Tier 5 & Tier 6)
     if (spec.hasHaloCrown && spec.wingVariant !== 'none') {
       drawCrownHalo(ctx, opts.x, opts.y - h * 1.07, rx, h, t, spec.wingVariant, aScale, disableGlow)
     }
 
-    // Compact flank crystal spires only on outer left/right edges so character torso & face stay clear
     if (spec.spireCount > 0) {
       for (let i = 0; i < spec.spireCount; i++) {
         const ang = (i * Math.PI * 2) / spec.spireCount + (tier === 5 ? 0.35 : 0.25)
@@ -544,7 +500,6 @@ export function drawRebirthAura(
       }
     }
 
-    // Floating faceted crystals cleanly outside character silhouette (Tier 2: 2, Tier 3: 4, Tier 4: 6, Tier 5: 4, Tier 6: 6)
     if (spec.orbitShardCount > 0 && !disableGlow) {
       const cSize = Math.max(2.8, rx * (0.22 + (tier >= 4 ? 0.04 : 0)))
       for (let i = 0; i < spec.orbitShardCount; i++) {
@@ -561,10 +516,9 @@ export function drawRebirthAura(
       }
     }
 
-    // Twinkling 4-point star sparkles framing the outer perimeter without covering face/body
     if (!disableGlow) {
       const sparkCount = 4 + tier * 2
-      const sparkSize = Math.max(1.5, rx * 0.12)
+      const sparkSize = Math.max(1.6, rx * 0.125)
       for (let i = 0; i < sparkCount; i++) {
         const phase = (t * (0.7 + (i % 3) * 0.18) + i / sparkCount) % 1
         const side = i % 2 === 0 ? -1 : 1
@@ -593,7 +547,7 @@ export interface SpiritAuraDrawOptions {
 }
 
 /**
- * Renders distinct Soul Awakening (ระบบจุจิต) lotus glyph & orbiting spirit orbs.
+ * Renders modern luminous Soul Awakening (ระบบจุจิต) lotus seal & orbiting energy wisps.
  */
 export function drawSpiritAwakeningAura(
   ctx: CanvasRenderingContext2D,
@@ -621,48 +575,49 @@ export function drawSpiritAwakeningAura(
 
   ctx.save()
 
-  // Inner spirit rune ring on ground
-  ctx.globalAlpha = (0.38 + Math.sin(t * 3.4) * 0.12) * aScale
-  ctx.strokeStyle = palette.primary
-  ctx.lineWidth = Math.max(1, rx * 0.09)
-  if (!opts.disableGlow) {
-    ctx.shadowColor = palette.primary
-    ctx.shadowBlur = Math.max(4, rx * 0.45)
-  }
-  ctx.beginPath()
-  ctx.ellipse(opts.x, groundY, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2)
-  ctx.stroke()
+  // Rotating modern spirit lotus seal on ground
+  drawModernMagicSeal(
+    ctx,
+    opts.x,
+    groundY,
+    rx * 0.92,
+    ry * 0.92,
+    palette.primary,
+    palette.secondary,
+    Math.min(8, stage + 3),
+    0,
+    -t * 0.65,
+    (0.45 + Math.sin(t * 3.4) * 0.12) * aScale,
+  )
 
-  // Orbiting spirit petal nodes around torso
+  // Orbiting luminous spirit wisps with velocity tails
   const orbCount = Math.min(5, stage + 1)
   const orbitR = rx * (1.02 + stage * 0.05)
   for (let i = 0; i < orbCount; i++) {
     const ang = t * (1.8 + stage * 0.16) + (i * Math.PI * 2) / orbCount
     const ox = opts.x + Math.cos(ang) * orbitR
     const oy = opts.y - h * 0.46 + Math.sin(ang) * (ry * 0.9) + Math.sin(t * 3 + i) * 1.4
-    const depthAlpha = 0.55 + (Math.sin(ang) + 1) * 0.22
-    ctx.globalAlpha = depthAlpha * aScale
-    ctx.fillStyle = i % 2 === 0 ? palette.primary : palette.secondary
-    ctx.beginPath()
-    ctx.arc(ox, oy, Math.max(1.3, rx * 0.12), 0, Math.PI * 2)
-    ctx.fill()
+    const depthAlpha = (0.62 + (Math.sin(ang) + 1) * 0.19) * aScale
+    const col = i % 2 === 0 ? palette.primary : palette.secondary
 
-    ctx.fillStyle = palette.petal
-    ctx.globalAlpha = 0.9 * aScale
-    ctx.beginPath()
-    ctx.arc(ox, oy, Math.max(0.7, rx * 0.055), 0, Math.PI * 2)
-    ctx.fill()
+    drawAdditiveGlow(ctx, ox, oy, Math.max(3.6, rx * 0.34), col, '#ffffff', depthAlpha, true)
+    drawOpticalFlare(ctx, ox, oy, Math.max(2.6, rx * 0.24), col, palette.petal, depthAlpha * 0.9, ang, true)
   }
 
-  // Stage 3+: rotating spirit crown sigil behind head
+  // Stage 3+: rotating spirit crown halo behind head
   if (stage >= 3) {
     const sigilY = opts.y - h * 0.88
-    ctx.globalAlpha = (0.45 + Math.sin(t * 4) * 0.12) * aScale
-    ctx.strokeStyle = palette.secondary
-    ctx.lineWidth = Math.max(0.8, rx * 0.065)
-    ctx.beginPath()
-    ctx.arc(opts.x, sigilY, rx * 0.48, t * 0.8, t * 0.8 + Math.PI * 1.45)
-    ctx.stroke()
+    drawFeatheredShockwave(
+      ctx,
+      opts.x,
+      sigilY,
+      rx * 0.48,
+      rx * 0.48,
+      palette.secondary,
+      '#ffffff',
+      (0.48 + Math.sin(t * 4) * 0.14) * aScale,
+      Math.max(0.9, rx * 0.07),
+    )
   }
 
   ctx.restore()
@@ -813,7 +768,7 @@ export function drawOverworldProjectile(
   ctx: CanvasRenderingContext2D,
   opts: OverworldProjectileOptions,
 ) {
-  const { x, y, tx, ty, size, color, secondaryColor, jobId, aoe = 0, timeSec = 0, disableGlow } = opts
+  const { x, y, tx, ty, size, color, secondaryColor, jobId, aoe = 0, timeSec = 0 } = opts
   const profile = jobId ? getClassCombatVfxProfile(jobId) : null
   const primary = profile?.palette.primary ?? color
   const secondary = profile?.palette.secondary ?? secondaryColor ?? '#ffffff'
@@ -821,64 +776,64 @@ export function drawOverworldProjectile(
   const r = Math.max(2.4, aoe > 0 ? size + 1.4 : size)
 
   ctx.save()
-  if (!disableGlow) {
-    ctx.shadowColor = primary
-    ctx.shadowBlur = aoe > 0 ? 7 : 5
-  }
 
   if (profile?.jobId === 'archer') {
+    drawAdditiveGlow(ctx, x, y, r * 2.2, primary, '#ffffff', 0.45, true)
     ctx.translate(x, y)
     ctx.rotate(angle)
-    ctx.strokeStyle = secondary
-    ctx.lineWidth = 1.8
+    ctx.globalCompositeOperation = 'lighter'
+    const tailGrad = ctx.createLinearGradient(-14, 0, 6, 0)
+    tailGrad.addColorStop(0, rgba(primary, 0))
+    tailGrad.addColorStop(0.6, secondary)
+    tailGrad.addColorStop(1, '#ffffff')
+    ctx.strokeStyle = tailGrad
+    ctx.lineWidth = 2.0
+    ctx.lineCap = 'round'
     ctx.beginPath()
-    ctx.moveTo(-11, 0)
-    ctx.lineTo(4, 0)
+    ctx.moveTo(-14, 0)
+    ctx.lineTo(5, 0)
     ctx.stroke()
-    ctx.fillStyle = primary
+    ctx.fillStyle = '#ffffff'
     ctx.beginPath()
-    ctx.moveTo(7, 0)
+    ctx.moveTo(8, 0)
     ctx.lineTo(2, -2.5)
     ctx.lineTo(2, 2.5)
     ctx.closePath()
     ctx.fill()
   } else if (profile?.jobId === 'nekobaku') {
+    drawAdditiveGlow(ctx, x, y, r * 2.1, primary, secondary, 0.55, true)
     ctx.translate(x, y)
     ctx.rotate(timeSec * 12)
-    ctx.fillStyle = primary
+    const fg = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 0, 0, 0.5, r)
+    fg.addColorStop(0, '#ffffff')
+    fg.addColorStop(0.5, primary)
+    fg.addColorStop(1, secondary)
+    ctx.fillStyle = fg
     ctx.beginPath()
     ctx.arc(0, 0.8, r * 0.95, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = secondary
-    ctx.fillRect(-r * 0.3, -r * 1.15, r * 0.6, r * 0.5)
+    ctx.fillStyle = '#e0f2fe'
+    ctx.beginPath()
+    ctx.roundRect(-r * 0.28, -r * 1.15, r * 0.56, r * 0.45, r * 0.14)
+    ctx.fill()
   } else if (profile?.jobId === 'merchant') {
+    drawAdditiveGlow(ctx, x, y, r * 2.0, primary, secondary, 0.5, true)
     ctx.translate(x, y)
     ctx.scale(Math.max(0.35, Math.abs(Math.cos(timeSec * 14))), 1)
-    ctx.fillStyle = primary
+    const cg = ctx.createRadialGradient(-r * 0.25, -r * 0.25, 0, 0, 0, r)
+    cg.addColorStop(0, '#ffffff')
+    cg.addColorStop(0.5, secondary)
+    cg.addColorStop(1, primary)
+    ctx.fillStyle = cg
     ctx.beginPath()
     ctx.arc(0, 0, r, 0, Math.PI * 2)
     ctx.fill()
-    ctx.strokeStyle = secondary
-    ctx.lineWidth = 1
-    ctx.stroke()
   } else {
-    const grad = ctx.createRadialGradient(x, y, 0.5, x, y, r * 2.1)
-    grad.addColorStop(0, '#ffffff')
-    grad.addColorStop(0.45, primary)
-    grad.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = grad
-    ctx.beginPath()
-    ctx.arc(x, y, r * 2.1, 0, Math.PI * 2)
-    ctx.fill()
     if (tx !== undefined && ty !== undefined) {
-      ctx.strokeStyle = secondary
-      ctx.lineWidth = Math.max(1.2, r * 0.6)
-      ctx.globalAlpha = 0.72
-      ctx.beginPath()
-      ctx.moveTo(x - Math.cos(angle) * 9, y - Math.sin(angle) * 9)
-      ctx.lineTo(x, y)
-      ctx.stroke()
+      drawVelocitySpark(ctx, x - Math.cos(angle) * 5, y - Math.sin(angle) * 5, angle, 15, Math.max(1.2, r * 0.55), primary, '#ffffff', 0.85)
     }
+    drawAdditiveGlow(ctx, x, y, r * 2.4, primary, '#ffffff', 0.9, true)
+    drawOpticalFlare(ctx, x, y, r * 1.65, secondary, '#ffffff', 0.82, angle, true)
   }
   ctx.restore()
 }
@@ -891,41 +846,26 @@ function drawBasicWeaponSlash(
   k: number,
   color: string,
 ) {
-  ctx.save()
-  ctx.globalAlpha = Math.max(0, 1 - k)
-  ctx.strokeStyle = color
-  ctx.fillStyle = color
+  const a = Math.max(0, 1 - k)
   if (weaponType === 'staff') {
-    ctx.lineWidth = 2.5
-    ctx.beginPath()
-    ctx.arc(x, y, 12 + k * 22, 0, Math.PI * 2)
-    ctx.stroke()
+    drawFeatheredShockwave(ctx, x, y, 12 + k * 22, 12 + k * 22, color, '#ffffff', a, 2.2)
     for (let i = 0; i < 6; i++) {
-      const a = k * 3 + (i * Math.PI) / 3
+      const ang = k * 3 + (i * Math.PI) / 3
       const r = 10 + k * 20
-      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 3, 3)
+      drawOpticalFlare(ctx, x + Math.cos(ang) * r, y + Math.sin(ang) * r, 4, color, '#ffffff', a, ang, true)
     }
   } else if (weaponType === 'bow') {
-    ctx.lineWidth = 2.5
     const startX = x - 75 + k * 75
-    ctx.beginPath()
-    ctx.moveTo(startX - 18, y)
-    ctx.lineTo(startX + 4, y)
-    ctx.stroke()
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(Math.round(startX + 2), Math.round(y - 1), 4, 3)
+    drawVelocitySpark(ctx, startX, y, 0, 26, 2.2, color, '#ffffff', a)
   } else {
-    ctx.lineWidth = 3.5
-    ctx.beginPath()
-    ctx.arc(x - 10, y, 22 + k * 8, -0.95 + k * 0.4, 0.95 + k * 0.4)
-    ctx.stroke()
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.arc(x - 10, y, 18 + k * 8, -0.8 + k * 0.4, 0.8 + k * 0.4)
-    ctx.stroke()
+    const rad = 24 + k * 9
+    const startA = -1.02 + k * 0.42
+    const endA = 1.02 + k * 0.42
+    drawTaperedCrescentSlash(ctx, x - 10, y, rad, 7.5, startA, endA, color, mixWithWhite(color, 0.72), a, 1, 0.88)
+    const tipX = x - 10 + Math.cos(endA - 0.14) * rad
+    const tipY = y + Math.sin(endA - 0.14) * rad * 0.88
+    drawOpticalFlare(ctx, tipX, tipY, 6 * a + 2, color, '#ffffff', a * 0.9, k * 2, true)
   }
-  ctx.restore()
 }
 
 function drawStyleEffect(
@@ -945,34 +885,20 @@ function drawStyleEffect(
     disableGlow?: boolean
   },
 ) {
-  const { style, primaryColor, secondaryColor, sourceX, sourceY, targetX, targetY, floorY, scale, progress: k, alpha, disableGlow } = p
+  const { style, primaryColor, secondaryColor, sourceX, sourceY, targetX, targetY, floorY, scale, progress: k, alpha } = p
   const s = scale
 
   ctx.save()
-  ctx.strokeStyle = primaryColor
-  ctx.fillStyle = primaryColor
-  if (!disableGlow) {
-    ctx.shadowColor = primaryColor
-    ctx.shadowBlur = Math.max(4, 5 * s)
-  }
+  ctx.globalCompositeOperation = 'lighter'
 
   switch (style) {
     case 'heavy_cleave': {
-      ctx.globalAlpha = alpha
-      ctx.lineWidth = 3 * s
-      ctx.beginPath()
-      ctx.arc(targetX - 4 * s, targetY, (12 + k * 10) * s, -1.05 + k * 0.3, 1.05 + k * 0.3)
-      ctx.stroke()
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 1.6 * s
-      ctx.beginPath()
-      ctx.arc(targetX - 2 * s, targetY, (9 + k * 9) * s, -0.8 + k * 0.35, 0.8 + k * 0.35)
-      ctx.stroke()
-      // Ground shock ring
-      ctx.globalAlpha = alpha * 0.65
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (8 + k * 14) * s, (3 + k * 4.5) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      const r = (14 + k * 11) * s
+      const startA = -1.08 + k * 0.32
+      const endA = 1.08 + k * 0.32
+      drawTaperedCrescentSlash(ctx, targetX - 4 * s, targetY, r, 7 * s, startA, endA, primaryColor, '#ffffff', alpha, 1, 0.88)
+      drawOpticalFlare(ctx, targetX + Math.cos(endA - 0.15) * r - 4 * s, targetY + Math.sin(endA - 0.15) * r * 0.88, 7 * s, primaryColor, '#ffffff', alpha * 0.88, k * 2, true)
+      drawFeatheredShockwave(ctx, targetX, floorY, (8 + k * 14) * s, (3 + k * 4.5) * s, primaryColor, secondaryColor, alpha * 0.72, 1.6 * s)
       break
     }
 
@@ -980,20 +906,26 @@ function drawStyleEffect(
       for (let i = 0; i < 3; i++) {
         const baseA = k * 8 + (i * Math.PI * 2) / 3
         const rad = (11 + i * 4 + k * 11) * s
-        ctx.globalAlpha = alpha * (1 - i * 0.18)
-        ctx.strokeStyle = i % 2 === 0 ? primaryColor : secondaryColor
-        ctx.lineWidth = (2.2 - i * 0.35) * s
-        ctx.beginPath()
-        ctx.arc(targetX, targetY + 4 * s, rad, baseA, baseA + Math.PI * 1.15)
-        ctx.stroke()
+        drawTaperedCrescentSlash(
+          ctx,
+          targetX,
+          targetY + 4 * s,
+          rad,
+          (4.2 - i * 0.5) * s,
+          baseA,
+          baseA + Math.PI * 1.15,
+          i % 2 === 0 ? primaryColor : secondaryColor,
+          '#ffffff',
+          alpha * (1 - i * 0.18),
+          1,
+          0.72,
+        )
       }
-      ctx.globalAlpha = alpha * 0.75
-      ctx.fillStyle = secondaryColor
       for (let i = 0; i < 6; i++) {
         const a = k * 9 + (i * Math.PI) / 3
         const rx = Math.cos(a) * (14 + k * 14) * s
         const ry = Math.sin(a) * (6 + k * 5) * s
-        ctx.fillRect(Math.round(targetX + rx), Math.round(targetY + ry), Math.round(2 * s), Math.round(2 * s))
+        drawVelocitySpark(ctx, targetX + rx, targetY + ry, a + Math.PI * 0.5, 8 * s, 1.4 * s, secondaryColor, '#ffffff', alpha * 0.85)
       }
       break
     }
@@ -1001,64 +933,28 @@ function drawStyleEffect(
     case 'holy_cleave':
     case 'holy_sword_beam': {
       const fallY = targetY - (1 - Math.min(1, k * 1.7)) * 42 * s
-      ctx.globalAlpha = alpha
-      // Descending radiant blade beam
-      ctx.fillStyle = primaryColor
-      ctx.fillRect(Math.round(targetX - 3.5 * s), Math.round(fallY - 26 * s), Math.round(7 * s), Math.round(32 * s))
-      ctx.fillStyle = secondaryColor
-      ctx.fillRect(Math.round(targetX - 1.5 * s), Math.round(fallY - 26 * s), Math.round(3 * s), Math.round(34 * s))
-      // Crossguard flare
-      ctx.fillStyle = primaryColor
-      ctx.fillRect(Math.round(targetX - 11 * s), Math.round(fallY - 12 * s), Math.round(22 * s), Math.round(3 * s))
-      // Expanding golden shockwave ring
-      ctx.globalAlpha = alpha * 0.85
-      ctx.lineWidth = 2 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (8 + k * 20) * s, (3 + k * 6.5) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawVolumetricBeam(ctx, targetX, fallY - 28 * s, fallY + 6 * s, 6 * s, primaryColor, '#ffffff', alpha)
+      drawOpticalFlare(ctx, targetX, fallY - 12 * s, 14 * s, primaryColor, '#ffffff', alpha, 0, true)
+      drawFeatheredShockwave(ctx, targetX, floorY, (8 + k * 20) * s, (3 + k * 6.5) * s, primaryColor, secondaryColor, alpha * 0.85, 2 * s)
       break
     }
 
     case 'light_judgment':
     case 'sanctuary_circle': {
-      // Twin cathedral pillars & expanding sacred ground seal
       for (const offX of [-10 * s, 10 * s]) {
-        const grad = ctx.createLinearGradient(targetX + offX, targetY - 46 * s, targetX + offX, floorY)
-        grad.addColorStop(0, 'rgba(255,255,255,0)')
-        grad.addColorStop(0.5, primaryColor)
-        grad.addColorStop(1, secondaryColor)
-        ctx.globalAlpha = alpha * 0.72
-        ctx.fillStyle = grad
-        ctx.fillRect(Math.round(targetX + offX - 3.5 * s), Math.round(targetY - 42 * s), Math.round(7 * s), Math.round(52 * s))
+        drawVolumetricBeam(ctx, targetX + offX, targetY - 46 * s, floorY, 5.5 * s, primaryColor, secondaryColor, alpha * 0.78)
       }
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 1.8 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (10 + k * 22) * s, (4 + k * 7) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.strokeStyle = secondaryColor
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (6 + k * 14) * s, (2.5 + k * 4.5) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawModernMagicSeal(ctx, targetX, floorY, (10 + k * 22) * s, (4 + k * 7) * s, primaryColor, secondaryColor, 6, 3, k * 2, alpha * 0.9)
       break
     }
 
     case 'holy_heal': {
-      // Ascending emerald/gold healing ring + sparkling cross motes around hero
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 2 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY - k * 20 * s, (12 + Math.sin(k * Math.PI) * 5) * s, 4.5 * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawFeatheredShockwave(ctx, targetX, floorY - k * 20 * s, (12 + Math.sin(k * Math.PI) * 5) * s, 4.5 * s, primaryColor, '#ffffff', alpha, 1.8 * s)
       for (let i = 0; i < 8; i++) {
         const ang = (i * Math.PI) / 4 + k * 2.4
         const px = targetX + Math.cos(ang) * 11 * s
         const py = floorY - ((k * 36 + i * 5) % 34) * s
-        ctx.fillStyle = i % 2 === 0 ? primaryColor : secondaryColor
-        ctx.fillRect(Math.round(px - 2 * s), Math.round(py - 0.5 * s), Math.round(4 * s), Math.round(1.4 * s))
-        ctx.fillRect(Math.round(px - 0.5 * s), Math.round(py - 2 * s), Math.round(1.4 * s), Math.round(4 * s))
+        drawOpticalFlare(ctx, px, py, 3.8 * s, i % 2 === 0 ? primaryColor : secondaryColor, '#ffffff', alpha * 0.9, k * 2, true)
       }
       break
     }
@@ -1068,33 +964,14 @@ function drawStyleEffect(
       const cx = sourceX + (targetX - sourceX) * flight
       const cy = sourceY + (targetY - sourceY) * flight - Math.sin(flight * Math.PI) * 14 * s
       if (k < 0.65) {
-        // Blazing comet head + fiery tail
-        ctx.globalAlpha = alpha
-        ctx.fillStyle = primaryColor
-        ctx.beginPath()
-        ctx.arc(cx, cy, 5.5 * s, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = secondaryColor
-        ctx.beginPath()
-        ctx.arc(cx + 1.5 * s, cy, 2.8 * s, 0, Math.PI * 2)
-        ctx.fill()
-        for (let i = 1; i <= 5; i++) {
-          ctx.globalAlpha = alpha * (1 - i * 0.16)
-          ctx.fillStyle = i % 2 === 0 ? secondaryColor : primaryColor
-          ctx.fillRect(Math.round(cx - i * 5 * s), Math.round(cy + (i % 2 === 0 ? -1.5 : 1.5) * s), Math.round(3 * s), Math.round(2.5 * s))
-        }
+        const ang = Math.atan2(targetY - sourceY, targetX - sourceX)
+        drawVelocitySpark(ctx, cx - Math.cos(ang) * 10 * s, cy - Math.sin(ang) * 10 * s, ang, 24 * s, 3.4 * s, primaryColor, '#ffffff', alpha * 0.85)
+        drawAdditiveGlow(ctx, cx, cy, 10 * s, primaryColor, '#ffffff', alpha, true)
       } else {
-        // Flame detonation burst
         const bk = (k - 0.65) / 0.35
-        ctx.globalAlpha = Math.max(0, 1 - bk)
-        ctx.fillStyle = primaryColor
-        ctx.beginPath()
-        ctx.arc(targetX, targetY, (8 + bk * 18) * s, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = secondaryColor
-        ctx.beginPath()
-        ctx.arc(targetX, targetY, (4 + bk * 10) * s, 0, Math.PI * 2)
-        ctx.fill()
+        const fade = Math.max(0, 1 - bk)
+        drawAdditiveGlow(ctx, targetX, targetY, (10 + bk * 20) * s, primaryColor, '#ffffff', fade, true)
+        drawFeatheredShockwave(ctx, targetX, targetY, (6 + bk * 18) * s, (6 + bk * 18) * s, secondaryColor, '#ffffff', fade, 2 * s)
       }
       break
     }
@@ -1104,59 +981,26 @@ function drawStyleEffect(
       const mx = targetX - (1 - dropK) * 32 * s
       const my = targetY - (1 - dropK) * 48 * s
       if (dropK < 1) {
-        // Falling molten boulder + flame trail
-        ctx.globalAlpha = alpha
-        ctx.strokeStyle = secondaryColor
-        ctx.lineWidth = 4 * s
-        ctx.beginPath()
-        ctx.moveTo(mx - 16 * s, my - 24 * s)
-        ctx.lineTo(mx, my)
-        ctx.stroke()
-        ctx.fillStyle = primaryColor
-        ctx.beginPath()
-        ctx.arc(mx, my, 8.5 * s, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = '#fffbeb'
-        ctx.beginPath()
-        ctx.arc(mx + 1.5 * s, my + 1.5 * s, 4 * s, 0, Math.PI * 2)
-        ctx.fill()
+        drawVelocitySpark(ctx, mx - 8 * s, my - 12 * s, 0.98, 28 * s, 4.5 * s, secondaryColor, '#ffffff', alpha * 0.85)
+        drawAdditiveGlow(ctx, mx, my, 12 * s, primaryColor, '#fffbeb', alpha, true)
       }
       if (k > 0.35) {
         const sk = (k - 0.35) / 0.65
-        ctx.globalAlpha = Math.max(0, 1 - sk)
-        ctx.fillStyle = primaryColor
-        ctx.beginPath()
-        ctx.ellipse(targetX, floorY, (10 + sk * 24) * s, (4 + sk * 8) * s, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.strokeStyle = secondaryColor
-        ctx.lineWidth = 2.2 * s
-        ctx.beginPath()
-        ctx.ellipse(targetX, floorY, (12 + sk * 28) * s, (4.5 + sk * 9.5) * s, 0, 0, Math.PI * 2)
-        ctx.stroke()
+        const fade = Math.max(0, 1 - sk)
+        drawAdditiveGlow(ctx, targetX, floorY, (14 + sk * 22) * s, primaryColor, secondaryColor, fade * 0.72, true)
+        drawFeatheredShockwave(ctx, targetX, floorY, (12 + sk * 28) * s, (4.5 + sk * 9.5) * s, secondaryColor, '#ffffff', fade, 2.2 * s)
       }
       break
     }
 
     case 'blizzard_storm': {
-      // Rotating hexagonal ice crystal + swirling frosty shards
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 1.8 * s
-      const crystalR = (10 + k * 18) * s
-      for (let i = 0; i < 6; i++) {
-        const ang = k * 3.5 + (i * Math.PI) / 3
-        ctx.beginPath()
-        ctx.moveTo(targetX, targetY)
-        ctx.lineTo(targetX + Math.cos(ang) * crystalR, targetY + Math.sin(ang) * crystalR * 0.72)
-        ctx.stroke()
-      }
+      drawModernMagicSeal(ctx, targetX, targetY, (12 + k * 18) * s, (8 + k * 12) * s, primaryColor, secondaryColor, 6, 6, k * 3, alpha * 0.9)
       for (let i = 0; i < 10; i++) {
         const ang = k * 6 + (i * Math.PI * 2) / 10
         const dist = (6 + (i % 3) * 6 + k * 14) * s
         const sx = targetX + Math.cos(ang) * dist
         const sy = targetY - 12 * s + ((k * 28 + i * 7) % 26) * s
-        ctx.fillStyle = i % 2 === 0 ? secondaryColor : primaryColor
-        ctx.fillRect(Math.round(sx), Math.round(sy), Math.round(2.5 * s), Math.round(2.5 * s))
+        drawOpticalFlare(ctx, sx, sy, 3.6 * s, i % 2 === 0 ? secondaryColor : primaryColor, '#ffffff', alpha * 0.9, ang, true)
       }
       break
     }
@@ -1165,410 +1009,196 @@ function drawStyleEffect(
       const flight = Math.min(1, k * 1.8)
       const lx = sourceX + (targetX - sourceX) * flight
       const ly = sourceY + (targetY - sourceY) * flight
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 3 * s
-      ctx.beginPath()
-      ctx.moveTo(lx - 26 * s, ly)
-      ctx.lineTo(lx + 8 * s, ly)
-      ctx.stroke()
-      ctx.fillStyle = secondaryColor
-      ctx.fillRect(Math.round(lx + 4 * s), Math.round(ly - 2.5 * s), Math.round(6 * s), Math.round(5 * s))
-      // Star cross impact flare
+      const ang = Math.atan2(targetY - sourceY, targetX - sourceX)
+      drawVelocitySpark(ctx, lx, ly, ang, 32 * s, 3 * s, primaryColor, '#ffffff', alpha)
       if (k > 0.35) {
         const sk = (k - 0.35) / 0.65
-        ctx.globalAlpha = Math.max(0, 1 - sk)
-        ctx.fillStyle = secondaryColor
-        ctx.fillRect(Math.round(targetX - (10 + sk * 12) * s), Math.round(targetY - 1 * s), Math.round((20 + sk * 24) * s), Math.round(2.2 * s))
-        ctx.fillRect(Math.round(targetX - 1 * s), Math.round(targetY - (10 + sk * 12) * s), Math.round(2.2 * s), Math.round((20 + sk * 24) * s))
+        drawOpticalFlare(ctx, targetX, targetY, (12 + sk * 14) * s, primaryColor, '#ffffff', Math.max(0, 1 - sk), 0, true)
       }
       break
     }
 
     case 'arrow_barrage': {
-      ctx.globalAlpha = alpha
       for (let i = 0; i < 3; i++) {
         const localK = Math.max(0, Math.min(1, k * 1.4 - i * 0.16))
         if (localK <= 0) continue
         const ax = sourceX + (targetX - sourceX) * localK
         const ay = sourceY + (i - 1) * 5 * s + (targetY - sourceY) * localK
-        ctx.strokeStyle = i % 2 === 0 ? primaryColor : secondaryColor
-        ctx.lineWidth = 2 * s
-        ctx.beginPath()
-        ctx.moveTo(ax - 16 * s, ay)
-        ctx.lineTo(ax + 4 * s, ay)
-        ctx.stroke()
-        ctx.fillStyle = secondaryColor
-        ctx.fillRect(Math.round(ax + 3 * s), Math.round(ay - 1.2 * s), Math.round(3 * s), Math.round(2.5 * s))
+        const ang = Math.atan2(targetY - sourceY, targetX - sourceX)
+        drawVelocitySpark(ctx, ax, ay, ang, 20 * s, 1.8 * s, i % 2 === 0 ? primaryColor : secondaryColor, '#ffffff', alpha)
       }
       break
     }
 
     case 'arrow_rain': {
-      ctx.globalAlpha = alpha
       for (let i = 0; i < 8; i++) {
         const localK = (k * 1.5 + i * 0.11) % 1
         const rx = targetX + (i - 3.5) * 6.5 * s
         const ry = targetY - 38 * s + localK * 46 * s
-        ctx.strokeStyle = i % 2 === 0 ? primaryColor : secondaryColor
-        ctx.lineWidth = 1.8 * s
-        ctx.beginPath()
-        ctx.moveTo(rx - 5 * s, ry - 11 * s)
-        ctx.lineTo(rx, ry)
-        ctx.stroke()
+        drawVelocitySpark(ctx, rx, ry, 1.15, 14 * s, 1.5 * s, i % 2 === 0 ? primaryColor : secondaryColor, '#ffffff', alpha)
       }
-      ctx.globalAlpha = alpha * 0.7
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 1.5 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (12 + k * 16) * s, (4 + k * 5) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawFeatheredShockwave(ctx, targetX, floorY, (12 + k * 16) * s, (4 + k * 5) * s, primaryColor, secondaryColor, alpha * 0.72, 1.5 * s)
       break
     }
 
     case 'sniper_pierce': {
-      // High-velocity golden rail beam + 3 sonic shockwave rings
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 3.5 * s
-      ctx.beginPath()
-      ctx.moveTo(sourceX, sourceY)
-      ctx.lineTo(targetX + 22 * s, targetY)
-      ctx.stroke()
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 1.4 * s
-      ctx.beginPath()
-      ctx.moveTo(sourceX, sourceY)
-      ctx.lineTo(targetX + 24 * s, targetY)
-      ctx.stroke()
+      const ang = Math.atan2(targetY - sourceY, targetX - sourceX)
+      const len = Math.hypot(targetX + 24 * s - sourceX, targetY - sourceY)
+      drawVelocitySpark(ctx, (sourceX + targetX + 12 * s) * 0.5, (sourceY + targetY) * 0.5, ang, len, 3.2 * s, primaryColor, '#ffffff', alpha)
       for (let i = 1; i <= 3; i++) {
         const px = sourceX + ((targetX - sourceX) * i) / 3.4
         const py = sourceY + ((targetY - sourceY) * i) / 3.4
-        ctx.strokeStyle = primaryColor
-        ctx.lineWidth = 1.3 * s
-        ctx.beginPath()
-        ctx.ellipse(px, py, (2 + k * 3) * s, (5 + k * 8) * s, 0, 0, Math.PI * 2)
-        ctx.stroke()
+        drawFeatheredShockwave(ctx, px, py, (2 + k * 3) * s, (5 + k * 8) * s, primaryColor, '#ffffff', alpha * 0.85, 1.2 * s)
       }
       break
     }
 
     case 'twin_slash': {
-      ctx.globalAlpha = alpha
       for (const dir of [-1, 1] as const) {
-        ctx.strokeStyle = dir === -1 ? primaryColor : secondaryColor
-        ctx.lineWidth = 2.6 * s
-        ctx.beginPath()
-        ctx.moveTo(targetX - 16 * s, targetY + dir * 13 * s)
-        ctx.lineTo(targetX + 16 * s, targetY - dir * 13 * s)
-        ctx.stroke()
+        drawVelocitySpark(ctx, targetX, targetY, dir * -0.68, 36 * s, 2.8 * s, dir === -1 ? primaryColor : secondaryColor, '#ffffff', alpha)
       }
+      drawOpticalFlare(ctx, targetX, targetY, 10 * s, primaryColor, '#ffffff', alpha * 0.85, 0.4, true)
       break
     }
 
     case 'shadow_backstab': {
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 3.2 * s
-      ctx.beginPath()
-      ctx.arc(targetX + 4 * s, targetY, (13 + k * 7) * s, Math.PI * 0.45, Math.PI * 1.55)
-      ctx.stroke()
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 2.2 * s
-      ctx.beginPath()
-      ctx.moveTo(targetX - 16 * s, targetY - 12 * s)
-      ctx.lineTo(targetX + 18 * s, targetY + 12 * s)
-      ctx.stroke()
+      drawVelocitySpark(ctx, targetX, targetY, 0.62, 36 * s, 3 * s, primaryColor, '#ffffff', alpha)
+      drawFeatheredShockwave(ctx, targetX + 4 * s, targetY, (13 + k * 7) * s, (13 + k * 7) * s, secondaryColor, primaryColor, alpha * 0.8, 2 * s)
       break
     }
 
     case 'shadow_vortex': {
-      ctx.globalAlpha = alpha * 0.85
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 2.2 * s
-      for (let ring = 0; ring < 2; ring++) {
-        ctx.beginPath()
-        ctx.ellipse(
-          targetX,
-          targetY + 4 * s,
-          (9 + ring * 7 + k * 14) * s,
-          (4 + ring * 3 + k * 5) * s,
-          (ring === 0 ? 1 : -1) * k * 4,
-          0,
-          Math.PI * 2,
-        )
-        ctx.stroke()
-      }
-      // 4 crimson-purple phantom cross blades
+      drawModernMagicSeal(ctx, targetX, targetY + 4 * s, (14 + k * 14) * s, (6 + k * 6) * s, primaryColor, secondaryColor, 5, 3, k * 4, alpha * 0.9)
       for (let i = 0; i < 4; i++) {
         const ang = k * 5 + (i * Math.PI) / 2
         const bx = targetX + Math.cos(ang) * (8 + k * 12) * s
         const by = targetY + Math.sin(ang) * (5 + k * 6) * s
-        ctx.strokeStyle = i % 2 === 0 ? secondaryColor : '#ffffff'
-        ctx.lineWidth = 1.8 * s
-        ctx.beginPath()
-        ctx.moveTo(bx - 5 * s, by - 5 * s)
-        ctx.lineTo(bx + 5 * s, by + 5 * s)
-        ctx.stroke()
+        drawOpticalFlare(ctx, bx, by, 6 * s, secondaryColor, '#ffffff', alpha, ang, true)
       }
       break
     }
 
     case 'iaijutsu_wave': {
-      // High-velocity razor crescent wave + after-slash horizontal sheen
       const sweepX = sourceX + (targetX - sourceX) * Math.min(1, k * 1.45)
       const sweepY = sourceY + (targetY - sourceY) * Math.min(1, k * 1.45)
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 3.6 * s
-      ctx.beginPath()
-      ctx.arc(sweepX - 8 * s, sweepY, (16 + k * 12) * s, -Math.PI * 0.42, Math.PI * 0.42)
-      ctx.stroke()
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 1.6 * s
-      ctx.beginPath()
-      ctx.arc(sweepX - 6 * s, sweepY, (12 + k * 11) * s, -Math.PI * 0.36, Math.PI * 0.36)
-      ctx.stroke()
-      // Razor dash line across target
-      ctx.globalAlpha = alpha * 0.9
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 2.2 * s
-      ctx.beginPath()
-      ctx.moveTo(targetX - 24 * s, targetY + 6 * s)
-      ctx.lineTo(targetX + 24 * s, targetY - 6 * s)
-      ctx.stroke()
+      drawTaperedCrescentSlash(ctx, sweepX - 8 * s, sweepY, (18 + k * 12) * s, 6.2 * s, -Math.PI * 0.46, Math.PI * 0.46, primaryColor, '#ffffff', alpha, 1, 0.9)
+      drawVelocitySpark(ctx, targetX, targetY, -0.24, 48 * s, 2.4 * s, secondaryColor, '#ffffff', alpha * 0.95)
+      drawOpticalFlare(ctx, targetX, targetY, 9 * s, secondaryColor, '#ffffff', alpha * 0.9, k * 2, true)
       break
     }
 
     case 'fist_shockwave': {
-      // Heavy gauntlet punch cone + concentric ground fracture shockwave
       const impactX = sourceX + (targetX - sourceX) * Math.min(1, k * 1.6)
-      ctx.globalAlpha = alpha
-      ctx.fillStyle = primaryColor
-      ctx.beginPath()
-      ctx.arc(impactX, targetY, (6 + k * 6) * s, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = secondaryColor
-      ctx.beginPath()
-      ctx.arc(impactX, targetY, (3 + k * 3) * s, 0, Math.PI * 2)
-      ctx.fill()
-      // Shockwave rings on floor
+      drawAdditiveGlow(ctx, impactX, targetY, (8 + k * 8) * s, primaryColor, '#ffffff', alpha, true)
       for (let r = 0; r < 2; r++) {
-        ctx.globalAlpha = alpha * (0.85 - r * 0.25)
-        ctx.strokeStyle = r === 0 ? primaryColor : secondaryColor
-        ctx.lineWidth = (2.4 - r * 0.8) * s
-        ctx.beginPath()
-        ctx.ellipse(targetX, floorY, (10 + r * 6 + k * 24) * s, (4 + r * 2 + k * 8) * s, 0, 0, Math.PI * 2)
-        ctx.stroke()
+        drawFeatheredShockwave(ctx, targetX, floorY, (10 + r * 6 + k * 24) * s, (4 + r * 2 + k * 8) * s, r === 0 ? primaryColor : secondaryColor, '#ffffff', alpha * (0.85 - r * 0.25), (2.2 - r * 0.7) * s)
       }
-      // Flying ground debris chunks
       for (let i = 0; i < 6; i++) {
         const ang = (i * Math.PI) / 3 + 0.3
         const dist = (6 + k * 20) * s
-        ctx.fillStyle = i % 2 === 0 ? primaryColor : secondaryColor
-        ctx.fillRect(
-          Math.round(targetX + Math.cos(ang) * dist),
-          Math.round(floorY - Math.sin(k * Math.PI) * 14 * s - (i % 3) * 3 * s),
-          Math.round(2.5 * s),
-          Math.round(2.5 * s),
-        )
+        drawVelocitySpark(ctx, targetX + Math.cos(ang) * dist, floorY - Math.sin(k * Math.PI) * 12 * s, ang, 7 * s, 1.5 * s, i % 2 === 0 ? primaryColor : secondaryColor, '#ffffff', alpha * 0.85)
       }
       break
     }
 
     case 'alchemy_flask_burst': {
-      // Arcing flask projectile then effervescent bubbling puddle + splash
       const flight = Math.min(1, k * 1.7)
       if (k < 0.58) {
         const fx = sourceX + (targetX - sourceX) * flight
         const fy = sourceY + (targetY - sourceY) * flight - Math.sin(flight * Math.PI) * 24 * s
-        ctx.globalAlpha = alpha
-        ctx.fillStyle = primaryColor
-        ctx.beginPath()
-        ctx.arc(fx, fy, 4.8 * s, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = secondaryColor
-        ctx.fillRect(Math.round(fx - 1.5 * s), Math.round(fy - 7 * s), Math.round(3 * s), Math.round(3 * s))
+        drawAdditiveGlow(ctx, fx, fy, 9 * s, primaryColor, '#ffffff', alpha, true)
       } else {
         const bk = (k - 0.58) / 0.42
-        ctx.globalAlpha = Math.max(0, 1 - bk * 0.85)
-        ctx.fillStyle = primaryColor
-        ctx.beginPath()
-        ctx.ellipse(targetX, floorY, (10 + bk * 18) * s, (4 + bk * 7) * s, 0, 0, Math.PI * 2)
-        ctx.fill()
+        const fade = Math.max(0, 1 - bk * 0.85)
+        drawFeatheredShockwave(ctx, targetX, floorY, (10 + bk * 18) * s, (4 + bk * 7) * s, primaryColor, secondaryColor, fade, 2 * s)
         for (let b = 0; b < 6; b++) {
           const bx = targetX + Math.sin(b * 2.1 + bk * 4) * (10 + b * 2) * s
           const by = floorY - bk * (12 + (b % 3) * 8) * s
-          ctx.strokeStyle = b % 2 === 0 ? secondaryColor : primaryColor
-          ctx.lineWidth = 1.4 * s
-          ctx.beginPath()
-          ctx.arc(bx, by, (2 + (b % 2) * 1.4) * s, 0, Math.PI * 2)
-          ctx.stroke()
+          drawAdditiveGlow(ctx, bx, by, (3 + (b % 2) * 1.5) * s, b % 2 === 0 ? secondaryColor : primaryColor, '#ffffff', fade * 0.85, true)
         }
       }
       break
     }
 
     case 'venom_fang_strike': {
-      // Twin emerald snake fangs chomp + toxic mist droplets
       const pinch = Math.max(0, 1 - Math.min(1, k * 1.9))
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 2.6 * s
       for (const side of [-1, 1] as const) {
         const fy = targetY + side * (5 + pinch * 9) * s
-        ctx.beginPath()
-        ctx.moveTo(targetX - 10 * s, fy)
-        ctx.lineTo(targetX + 2 * s, targetY + side * 2 * s)
-        ctx.lineTo(targetX + 12 * s, fy - side * 3 * s)
-        ctx.stroke()
+        drawTaperedCrescentSlash(
+          ctx,
+          targetX,
+          fy,
+          15 * s,
+          4.8 * s,
+          side < 0 ? 0.15 : -Math.PI + 0.15,
+          side < 0 ? Math.PI - 0.15 : -0.15,
+          primaryColor,
+          secondaryColor,
+          alpha * 0.95,
+          1,
+          0.75,
+        )
       }
-      ctx.globalAlpha = alpha * 0.78
+      drawOpticalFlare(ctx, targetX, targetY, 8 * s, secondaryColor, '#ffffff', alpha * 0.9, 0.5, true)
       for (let i = 0; i < 7; i++) {
         const ang = k * 4.5 + (i * Math.PI * 2) / 7
         const rx = Math.cos(ang) * (8 + k * 14) * s
         const ry = Math.sin(ang) * (5 + k * 7) * s
-        ctx.fillStyle = i % 2 === 0 ? primaryColor : secondaryColor
-        ctx.fillRect(Math.round(targetX + rx), Math.round(targetY + ry), Math.round(2.6 * s), Math.round(2.6 * s))
+        drawVelocitySpark(ctx, targetX + rx, targetY + ry, ang, 6 * s, 1.3 * s, i % 2 === 0 ? primaryColor : secondaryColor, '#ffffff', alpha * 0.85)
       }
       break
     }
 
     case 'shadow_skull_mist': {
-      // Floating spectral skull orb + swirling violet mist
-      ctx.globalAlpha = alpha * 0.75
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 1.8 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (10 + k * 16) * s, (4 + k * 6) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawFeatheredShockwave(ctx, targetX, floorY, (10 + k * 16) * s, (4 + k * 6) * s, primaryColor, secondaryColor, alpha * 0.8, 1.8 * s)
       for (let i = 0; i < 3; i++) {
         const ang = k * 3.5 + (i * Math.PI * 2) / 3
         const sx = targetX + Math.cos(ang) * (8 + k * 8) * s
         const sy = targetY - 6 * s + Math.sin(ang) * 6 * s - k * 8 * s
-        ctx.globalAlpha = alpha
-        ctx.fillStyle = i === 0 ? secondaryColor : primaryColor
-        ctx.beginPath()
-        ctx.arc(sx, sy, 4.2 * s, 0, Math.PI * 2)
-        ctx.fill()
-        // Skull jaw + eyes
-        ctx.fillRect(Math.round(sx - 2 * s), Math.round(sy + 3 * s), Math.round(4 * s), Math.round(2.4 * s))
-        ctx.fillStyle = '#1e1b4b'
-        ctx.fillRect(Math.round(sx - 2.2 * s), Math.round(sy - 1 * s), Math.round(1.5 * s), Math.round(1.5 * s))
-        ctx.fillRect(Math.round(sx + 0.8 * s), Math.round(sy - 1 * s), Math.round(1.5 * s), Math.round(1.5 * s))
+        drawAdditiveGlow(ctx, sx, sy, 8 * s, i === 0 ? secondaryColor : primaryColor, '#ffffff', alpha * 0.9, true)
+        drawOpticalFlare(ctx, sx, sy, 5 * s, primaryColor, '#ffffff', alpha * 0.85, ang, true)
       }
       break
     }
 
     case 'demon_pentagram': {
-      // Crimson demonic pentagram seal on ground + erupting blood spikes
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 1.8 * s
-      const rx = (14 + k * 10) * s
-      const ry = (6 + k * 4) * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, rx, ry, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.beginPath()
-      for (let i = 0; i <= 5; i++) {
-        const idx = (i * 2) % 5
-        const ang = (idx * Math.PI * 2) / 5 - Math.PI / 2 + k * 1.2
-        const px = targetX + Math.cos(ang) * rx
-        const py = floorY + Math.sin(ang) * ry
-        if (i === 0) ctx.moveTo(px, py)
-        else ctx.lineTo(px, py)
-      }
-      ctx.stroke()
-      // Erupting crimson spikes
+      drawModernMagicSeal(ctx, targetX, floorY, (14 + k * 10) * s, (6 + k * 4) * s, primaryColor, secondaryColor, 5, 0, k * 1.2, alpha)
       for (const offX of [-8 * s, 0, 8 * s]) {
         const h = (14 + Math.sin(k * Math.PI) * 18) * s
-        ctx.fillStyle = offX === 0 ? secondaryColor : primaryColor
-        ctx.beginPath()
-        ctx.moveTo(targetX + offX - 3 * s, floorY)
-        ctx.lineTo(targetX + offX, floorY - h)
-        ctx.lineTo(targetX + offX + 3 * s, floorY)
-        ctx.closePath()
-        ctx.fill()
+        drawVolumetricBeam(ctx, targetX + offX, floorY - h, floorY, 3 * s, primaryColor, secondaryColor, alpha * 0.85)
       }
       break
     }
 
     case 'arcane_rune_pulse': {
-      // Expanding concentric arcane rings + orbiting 8 star motes
-      ctx.globalAlpha = alpha
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 2.1 * s
-      ctx.beginPath()
-      ctx.arc(targetX, targetY, (8 + k * 20) * s, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 1.4 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (12 + k * 18) * s, (4.5 + k * 6) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawModernMagicSeal(ctx, targetX, floorY, (12 + k * 18) * s, (4.5 + k * 6) * s, primaryColor, secondaryColor, 6, 4, k * 2.4, alpha)
+      drawFeatheredShockwave(ctx, targetX, targetY, (8 + k * 20) * s, (8 + k * 20) * s, primaryColor, '#ffffff', alpha * 0.85, 2 * s)
       for (let i = 0; i < 8; i++) {
         const ang = k * 4.2 + (i * Math.PI) / 4
         const dist = (10 + k * 16) * s
-        const px = targetX + Math.cos(ang) * dist
-        const py = targetY + Math.sin(ang) * dist * 0.65
-        ctx.fillStyle = i % 2 === 0 ? secondaryColor : primaryColor
-        ctx.fillRect(Math.round(px - 1.5 * s), Math.round(py - 1.5 * s), Math.round(3 * s), Math.round(3 * s))
+        drawOpticalFlare(ctx, targetX + Math.cos(ang) * dist, targetY + Math.sin(ang) * dist * 0.65, 3.6 * s, i % 2 === 0 ? secondaryColor : primaryColor, '#ffffff', alpha, ang, true)
       }
       break
     }
 
     case 'coin_rain': {
-      // Shower of gleaming gold coins + market burst ring on impact
-      ctx.globalAlpha = alpha
       for (let i = 0; i < 9; i++) {
         const localK = (k * 1.4 + i * 0.13) % 1
         const cx = targetX + ((i % 5) - 2) * 8 * s
         const cy = targetY - 36 * s + localK * 44 * s
-        ctx.fillStyle = i % 2 === 0 ? primaryColor : secondaryColor
-        ctx.beginPath()
-        ctx.arc(cx, cy, 3 * s, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(Math.round(cx - 1 * s), Math.round(cy - 1 * s), Math.round(1.4 * s), Math.round(1.4 * s))
+        drawAdditiveGlow(ctx, cx, cy, 5 * s, i % 2 === 0 ? primaryColor : secondaryColor, '#ffffff', alpha * 0.85, true)
+        drawOpticalFlare(ctx, cx, cy, 4 * s, secondaryColor, '#ffffff', alpha * 0.8, localK * 6, true)
       }
-      ctx.globalAlpha = alpha * 0.8
-      ctx.strokeStyle = primaryColor
-      ctx.lineWidth = 1.8 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (10 + k * 18) * s, (4 + k * 6) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawFeatheredShockwave(ctx, targetX, floorY, (10 + k * 18) * s, (4 + k * 6) * s, primaryColor, secondaryColor, alpha * 0.8, 1.8 * s)
       break
     }
 
     case 'aegis_shield_slam': {
-      // Radiant golden crest shield silhouette + sapphire shockwave slam
       const drop = Math.min(1, k * 1.9)
       const sy = targetY - (1 - drop) * 20 * s
-      ctx.globalAlpha = alpha
-      ctx.fillStyle = primaryColor
-      ctx.beginPath()
-      ctx.moveTo(targetX - 9 * s, sy - 10 * s)
-      ctx.lineTo(targetX + 9 * s, sy - 10 * s)
-      ctx.lineTo(targetX + 7 * s, sy + 2 * s)
-      ctx.lineTo(targetX, sy + 10 * s)
-      ctx.lineTo(targetX - 7 * s, sy + 2 * s)
-      ctx.closePath()
-      ctx.fill()
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 1.8 * s
-      ctx.stroke()
-      // Cross emblem on shield
-      ctx.fillStyle = secondaryColor
-      ctx.fillRect(Math.round(targetX - 1 * s), Math.round(sy - 6 * s), Math.round(2 * s), Math.round(11 * s))
-      ctx.fillRect(Math.round(targetX - 4.5 * s), Math.round(sy - 2 * s), Math.round(9 * s), Math.round(2 * s))
-      // Impact shockwave on floor
-      ctx.globalAlpha = alpha * 0.85
-      ctx.strokeStyle = secondaryColor
-      ctx.lineWidth = 2 * s
-      ctx.beginPath()
-      ctx.ellipse(targetX, floorY, (10 + k * 22) * s, (4 + k * 7) * s, 0, 0, Math.PI * 2)
-      ctx.stroke()
+      drawAdditiveGlow(ctx, targetX, sy, 14 * s, primaryColor, secondaryColor, alpha * 0.65, true)
+      drawOpticalFlare(ctx, targetX, sy, 12 * s, secondaryColor, '#ffffff', alpha, 0, true)
+      drawFeatheredShockwave(ctx, targetX, floorY, (10 + k * 22) * s, (4 + k * 7) * s, secondaryColor, '#ffffff', alpha * 0.9, 2 * s)
       break
     }
   }

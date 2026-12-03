@@ -1,4 +1,17 @@
 import { normalizeJobId, normalizeSkillId, type JobId } from './data'
+import {
+  drawAdditiveGlow,
+  drawFeatheredShockwave,
+  drawHexShieldDome,
+  drawModernMagicSeal,
+  drawOpticalFlare,
+  drawSpectralAfterimage,
+  drawTaperedCrescentSlash,
+  drawVelocitySpark,
+  drawVolumetricBeam,
+  mixWithWhite,
+  rgba,
+} from './vfx-textures'
 
 export type CombatVfxTier = 'basic' | 'special' | 'ultimate'
 
@@ -827,7 +840,7 @@ export class CombatVfxParticlePool {
 
 export const globalCombatParticlePool = new CombatVfxParticlePool(MAX_COMBAT_PARTICLES)
 
-// ── Shared Stylized Fantasy Vector Helpers (Zero Pixel-Art Blocks) ─────────────────
+// ── Shared Modern 2D Additive & Gradient VFX Helpers ───────────────────────────
 
 function drawGlowingOrb(
   ctx: CanvasRenderingContext2D,
@@ -839,17 +852,7 @@ function drawGlowingOrb(
   alpha: number,
 ) {
   if (alpha <= 0.01 || r <= 0.3) return
-  ctx.save()
-  ctx.globalAlpha = alpha
-  const grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r)
-  grad.addColorStop(0, coreColor)
-  grad.addColorStop(0.45, outerColor)
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = grad
-  ctx.beginPath()
-  ctx.arc(x, y, r, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
+  drawAdditiveGlow(ctx, x, y, r, outerColor, coreColor, alpha, true)
 }
 
 function drawFourPointFlare(
@@ -863,74 +866,10 @@ function drawFourPointFlare(
   rot = 0,
 ) {
   if (alpha <= 0.01 || r <= 0.4) return
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.rotate(rot)
-  ctx.globalAlpha = alpha
-  ctx.fillStyle = color
-  const drawCross = (rad: number, pinch: number) => {
-    ctx.beginPath()
-    ctx.moveTo(0, -rad)
-    ctx.quadraticCurveTo(pinch, -pinch, rad, 0)
-    ctx.quadraticCurveTo(pinch, pinch, 0, rad)
-    ctx.quadraticCurveTo(-pinch, pinch, -rad, 0)
-    ctx.quadraticCurveTo(-pinch, -pinch, 0, -rad)
-    ctx.closePath()
-    ctx.fill()
-  }
-  drawCross(r, r * 0.2)
-  ctx.fillStyle = coreColor
-  drawCross(r * 0.56, r * 0.12)
-  ctx.restore()
+  drawOpticalFlare(ctx, x, y, r * 1.35, color, coreColor, alpha, rot, true)
 }
 
-function drawTaperedCrescentSlash(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  thickness: number,
-  startAng: number,
-  endAng: number,
-  outerColor: string,
-  innerColor: string,
-  alpha: number,
-  tiltX = 1,
-  tiltY = 0.85,
-) {
-  if (alpha <= 0.01) return
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.scale(tiltX, tiltY)
-  ctx.globalAlpha = alpha
-  const steps = 16
-  const buildPath = (rad: number, thick: number) => {
-    ctx.beginPath()
-    for (let i = 0; i <= steps; i++) {
-      const f = i / steps
-      const ang = startAng + (endAng - startAng) * f
-      const rOut = rad + Math.sin(f * Math.PI) * thick * 0.5
-      const px = Math.cos(ang) * rOut
-      const py = Math.sin(ang) * rOut
-      if (i === 0) ctx.moveTo(px, py)
-      else ctx.lineTo(px, py)
-    }
-    for (let i = steps; i >= 0; i--) {
-      const f = i / steps
-      const ang = startAng + (endAng - startAng) * f
-      const rIn = rad - Math.sin(f * Math.PI) * thick * 0.48
-      ctx.lineTo(Math.cos(ang) * rIn, Math.sin(ang) * rIn)
-    }
-    ctx.closePath()
-    ctx.fill()
-  }
-  ctx.fillStyle = outerColor
-  buildPath(radius, thickness)
-  ctx.fillStyle = innerColor
-  ctx.globalAlpha = alpha * 0.92
-  buildPath(radius + thickness * 0.08, thickness * 0.45)
-  ctx.restore()
-}
+// drawTaperedCrescentSlash is imported from ./vfx-textures
 
 function drawPolygonSigil(
   ctx: CanvasRenderingContext2D,
@@ -945,8 +884,10 @@ function drawPolygonSigil(
   alpha: number,
 ) {
   if (alpha <= 0.01) return
+  drawModernMagicSeal(ctx, x, y, rx, ry, stroke, mixWithWhite(stroke, 0.55), sides, 0, rot, alpha)
   ctx.save()
-  ctx.globalAlpha = alpha
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalAlpha = alpha * 0.55
   ctx.strokeStyle = stroke
   ctx.lineWidth = lw
   ctx.beginPath()
@@ -972,11 +913,17 @@ function drawFacetedCrystal(
   alpha: number,
 ) {
   if (alpha <= 0.01) return
+  drawAdditiveGlow(ctx, x, y, Math.max(w, h) * 1.45, pal.glow, pal.tertiary, alpha * 0.42, true)
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
   ctx.globalAlpha = alpha
-  ctx.fillStyle = pal.primary
+
+  const bodyGrad = ctx.createLinearGradient(-w, -h, w, h)
+  bodyGrad.addColorStop(0, mixWithWhite(pal.tertiary, 0.45))
+  bodyGrad.addColorStop(0.45, pal.primary)
+  bodyGrad.addColorStop(1, pal.secondary)
+  ctx.fillStyle = bodyGrad
   ctx.beginPath()
   ctx.moveTo(0, -h)
   ctx.lineTo(w, -h * 0.15)
@@ -987,8 +934,8 @@ function drawFacetedCrystal(
   ctx.closePath()
   ctx.fill()
 
-  ctx.fillStyle = pal.tertiary
-  ctx.globalAlpha = alpha * 0.85
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.fillStyle = rgba(pal.tertiary, 0.65)
   ctx.beginPath()
   ctx.moveTo(0, -h * 0.92)
   ctx.lineTo(w * 0.35, -h * 0.12)
@@ -997,8 +944,8 @@ function drawFacetedCrystal(
   ctx.closePath()
   ctx.fill()
 
-  ctx.strokeStyle = '#ffffff'
-  ctx.lineWidth = Math.max(0.8, w * 0.12)
+  ctx.strokeStyle = 'rgba(255,255,255,0.88)'
+  ctx.lineWidth = Math.max(0.7, w * 0.11)
   ctx.stroke()
   ctx.restore()
 }
@@ -1015,22 +962,34 @@ function drawGoldCoin(
 ) {
   if (alpha <= 0.01) return
   const scaleX = Math.max(0.28, Math.abs(Math.cos(spinAngle)))
+  drawAdditiveGlow(ctx, x, y, r * 2.1, primary, highlight, alpha * 0.4, true)
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(scaleX, 1)
   ctx.globalAlpha = alpha
-  ctx.fillStyle = '#b45309'
+
+  const rimGrad = ctx.createLinearGradient(-r, -r, r, r)
+  rimGrad.addColorStop(0, '#fef08a')
+  rimGrad.addColorStop(0.5, primary)
+  rimGrad.addColorStop(1, '#92400e')
+  ctx.fillStyle = rimGrad
   ctx.beginPath()
-  ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2)
+  ctx.arc(0, 0, r * 1.1, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = primary
+
+  const faceGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r)
+  faceGrad.addColorStop(0, '#ffffff')
+  faceGrad.addColorStop(0.4, highlight)
+  faceGrad.addColorStop(1, primary)
+  ctx.fillStyle = faceGrad
   ctx.beginPath()
-  ctx.arc(0, 0, r, 0, Math.PI * 2)
+  ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = highlight
-  ctx.lineWidth = Math.max(0.7, r * 0.25)
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'
+  ctx.lineWidth = Math.max(0.6, r * 0.18)
   ctx.beginPath()
-  ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2)
+  ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2)
   ctx.stroke()
   ctx.restore()
 }
@@ -1049,18 +1008,18 @@ function drawSakuraPetal(
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
-  ctx.globalAlpha = alpha
-  ctx.fillStyle = color
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalAlpha = alpha * 0.92
+  const grad = ctx.createRadialGradient(0, -size * 0.25, 0, 0, 0, size * 1.1)
+  grad.addColorStop(0, coreColor)
+  grad.addColorStop(0.55, color)
+  grad.addColorStop(1, rgba(color, 0.15))
+  ctx.fillStyle = grad
   ctx.beginPath()
   ctx.moveTo(0, -size)
-  ctx.bezierCurveTo(size * 0.9, -size * 0.3, size * 0.85, size * 0.7, 0, size * 0.9)
-  ctx.bezierCurveTo(-size * 0.85, size * 0.7, -size * 0.9, -size * 0.3, 0, -size)
+  ctx.bezierCurveTo(size * 0.92, -size * 0.3, size * 0.85, size * 0.7, 0, size * 0.92)
+  ctx.bezierCurveTo(-size * 0.85, size * 0.7, -size * 0.92, -size * 0.3, 0, -size)
   ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = coreColor
-  ctx.globalAlpha = alpha * 0.7
-  ctx.beginPath()
-  ctx.ellipse(0, 0, size * 0.25, size * 0.5, 0, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
 }
@@ -1081,44 +1040,77 @@ function drawEnergySword(
   ctx.save()
   ctx.translate(tipX, tipY)
   ctx.rotate(angle)
-  ctx.globalAlpha = alpha
+  ctx.globalCompositeOperation = 'lighter'
 
-  // Outer blade silhouette pointing downward (+Y = tip at 0,0, hilt at -length)
-  ctx.fillStyle = bladeColor
+  // Outer energy plasma aura around sword blade
+  drawAdditiveGlow(ctx, 0, -length * 0.45, length * 0.56, bladeColor, coreColor, alpha * 0.42, true)
+
+  // Outer translucent energy blade bevel
+  const bladeGrad = ctx.createLinearGradient(-width * 0.7, -length * 0.5, width * 0.7, -length * 0.5)
+  bladeGrad.addColorStop(0, rgba(bladeColor, 0.45))
+  bladeGrad.addColorStop(0.3, bladeColor)
+  bladeGrad.addColorStop(0.5, '#ffffff')
+  bladeGrad.addColorStop(0.7, bladeColor)
+  bladeGrad.addColorStop(1, rgba(bladeColor, 0.45))
+
+  ctx.globalAlpha = alpha * 0.94
+  ctx.fillStyle = bladeGrad
   ctx.beginPath()
   ctx.moveTo(0, 0)
-  ctx.lineTo(width * 0.55, -length * 0.16)
-  ctx.lineTo(width * 0.45, -length * 0.82)
-  ctx.lineTo(-width * 0.45, -length * 0.82)
-  ctx.lineTo(-width * 0.55, -length * 0.16)
+  ctx.lineTo(width * 0.62, -length * 0.17)
+  ctx.lineTo(width * 0.48, -length * 0.83)
+  ctx.lineTo(-width * 0.48, -length * 0.83)
+  ctx.lineTo(-width * 0.62, -length * 0.17)
   ctx.closePath()
   ctx.fill()
 
-  // Inner bright fuller
+  // Crisp luminous white-hot fuller & edge rim
   ctx.fillStyle = coreColor
   ctx.beginPath()
-  ctx.moveTo(0, -length * 0.05)
-  ctx.lineTo(width * 0.22, -length * 0.2)
-  ctx.lineTo(width * 0.18, -length * 0.8)
-  ctx.lineTo(-width * 0.18, -length * 0.8)
-  ctx.lineTo(-width * 0.22, -length * 0.2)
+  ctx.moveTo(0, -length * 0.03)
+  ctx.lineTo(width * 0.2, -length * 0.19)
+  ctx.lineTo(width * 0.15, -length * 0.8)
+  ctx.lineTo(-width * 0.15, -length * 0.8)
+  ctx.lineTo(-width * 0.2, -length * 0.19)
   ctx.closePath()
   ctx.fill()
 
-  // Ornate crossguard & pommel
-  ctx.fillStyle = hiltColor
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
+  ctx.lineWidth = Math.max(1, width * 0.12)
   ctx.beginPath()
-  ctx.moveTo(-width * 1.15, -length * 0.84)
-  ctx.lineTo(0, -length * 0.77)
-  ctx.lineTo(width * 1.15, -length * 0.84)
-  ctx.lineTo(width * 0.9, -length * 0.9)
-  ctx.lineTo(-width * 0.9, -length * 0.9)
+  ctx.moveTo(0, 0)
+  ctx.lineTo(width * 0.62, -length * 0.17)
+  ctx.moveTo(0, 0)
+  ctx.lineTo(-width * 0.62, -length * 0.17)
+  ctx.stroke()
+
+  // Ornate crystalline crossguard & pommel
+  ctx.globalCompositeOperation = 'source-over'
+  const hiltGrad = ctx.createLinearGradient(-width * 1.2, -length * 0.85, width * 1.2, -length * 0.85)
+  hiltGrad.addColorStop(0, hiltColor)
+  hiltGrad.addColorStop(0.5, mixWithWhite(hiltColor, 0.6))
+  hiltGrad.addColorStop(1, hiltColor)
+  ctx.fillStyle = hiltGrad
+  ctx.beginPath()
+  ctx.moveTo(-width * 1.25, -length * 0.84)
+  ctx.lineTo(0, -length * 0.76)
+  ctx.lineTo(width * 1.25, -length * 0.84)
+  ctx.lineTo(width * 0.92, -length * 0.91)
+  ctx.lineTo(-width * 0.92, -length * 0.91)
   ctx.closePath()
   ctx.fill()
-  ctx.fillRect(-width * 0.16, -length * 1.02, width * 0.32, length * 0.14)
   ctx.beginPath()
-  ctx.arc(0, -length * 1.05, width * 0.28, 0, Math.PI * 2)
+  ctx.moveTo(-width * 0.14, -length * 0.91)
+  ctx.lineTo(width * 0.14, -length * 0.91)
+  ctx.lineTo(width * 0.1, -length * 1.03)
+  ctx.lineTo(0, -length * 1.09)
+  ctx.lineTo(-width * 0.1, -length * 1.03)
+  ctx.closePath()
   ctx.fill()
+
+  // Optical flare at guard jewel and sword tip
+  drawOpticalFlare(ctx, 0, -length * 0.83, width * 1.35, hiltColor, '#ffffff', alpha * 0.9, 0, true)
+  drawOpticalFlare(ctx, 0, 0, width * 1.1, bladeColor, '#ffffff', alpha * 0.8, 0.4, true)
   ctx.restore()
 }
 
@@ -1133,23 +1125,37 @@ function drawAlchemicalFlask(
   alpha: number,
 ) {
   if (alpha <= 0.01) return
+  drawAdditiveGlow(ctx, x, y, r * 2.4, glowColor, '#ffffff', alpha * 0.62, true)
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(rot)
   ctx.globalAlpha = alpha
-  drawGlowingOrb(ctx, 0, 0, r * 1.8, glowColor, '#ffffff', alpha * 0.65)
-  ctx.fillStyle = liquidColor
+
+  const orbGrad = ctx.createRadialGradient(-r * 0.28, -r * 0.1, r * 0.12, 0, r * 0.15, r * 1.05)
+  orbGrad.addColorStop(0, '#ffffff')
+  orbGrad.addColorStop(0.35, mixWithWhite(liquidColor, 0.35))
+  orbGrad.addColorStop(0.85, liquidColor)
+  orbGrad.addColorStop(1, glowColor)
+  ctx.fillStyle = orbGrad
   ctx.beginPath()
-  ctx.arc(0, r * 0.2, r, 0, Math.PI * 2)
+  ctx.arc(0, r * 0.18, r, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = '#e0f2fe'
-  ctx.fillRect(-r * 0.28, -r * 1.18, r * 0.56, r * 0.55)
-  ctx.fillStyle = '#d97706'
-  ctx.fillRect(-r * 0.34, -r * 1.4, r * 0.68, r * 0.26)
-  ctx.fillStyle = '#ffffff'
-  ctx.globalAlpha = alpha * 0.85
+
+  // Glass rim highlight
+  ctx.strokeStyle = 'rgba(255,255,255,0.72)'
+  ctx.lineWidth = Math.max(0.7, r * 0.14)
   ctx.beginPath()
-  ctx.arc(-r * 0.3, r * 0.05, r * 0.25, 0, Math.PI * 2)
+  ctx.arc(0, r * 0.18, r * 0.82, -Math.PI * 0.85, -Math.PI * 0.25)
+  ctx.stroke()
+
+  // Sleek neck & cork
+  ctx.fillStyle = 'rgba(224,242,254,0.88)'
+  ctx.beginPath()
+  ctx.roundRect(-r * 0.26, -r * 1.15, r * 0.52, r * 0.48, r * 0.14)
+  ctx.fill()
+  ctx.fillStyle = '#f59e0b'
+  ctx.beginPath()
+  ctx.roundRect(-r * 0.32, -r * 1.38, r * 0.64, r * 0.26, r * 0.1)
   ctx.fill()
   ctx.restore()
 }
@@ -1161,31 +1167,10 @@ function drawShadowCloneSilhouette(
   scale: number,
   flipX: number,
   primary: string,
-  dark: string,
+  secondary: string,
   alpha: number,
 ) {
-  if (alpha <= 0.01) return
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(flipX * scale, scale)
-  ctx.globalAlpha = alpha
-  ctx.fillStyle = dark
-  ctx.beginPath()
-  ctx.arc(0, -14, 5, 0, Math.PI * 2)
-  ctx.moveTo(-6, -9)
-  ctx.lineTo(7, -8)
-  ctx.lineTo(10, 4)
-  ctx.lineTo(4, 14)
-  ctx.lineTo(-7, 12)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = primary
-  ctx.lineWidth = 1.4
-  ctx.stroke()
-  // Glowing twin eyes
-  ctx.fillStyle = '#e9d5ff'
-  ctx.fillRect(1, -15, 2.2, 1.4)
-  ctx.restore()
+  drawSpectralAfterimage(ctx, x, y, scale, flipX, primary, secondary, alpha)
 }
 
 // ── 10 Modular VFX Layer Functions ──────────────────────────────────────────
@@ -1204,27 +1189,24 @@ export interface ModularLayerContext {
   disableGlow?: boolean
 }
 
-/** Layer 1: AttackFlash — preparation glint / weapon flash at hero hand or staff tip */
+/** Layer 1: AttackFlash — optical preparation flare & contracting focus ring */
 export function drawAttackFlashLayer(ctx: CanvasRenderingContext2D, m: ModularLayerContext) {
   const { profile, phaseInfo, sourceX, sourceY, scale, alpha } = m
-  if (phaseInfo.prepK <= 0 || phaseInfo.attackK >= 0.75) return
+  if (phaseInfo.prepK <= 0 || phaseInfo.attackK >= 0.78) return
   const pulse = Math.sin(Math.min(1, phaseInfo.prepK) * Math.PI)
-  const r = (m.tier === 'ultimate' ? 16 : m.tier === 'special' ? 11 : 7.5) * scale * (0.6 + pulse * 0.55)
+  const r = (m.tier === 'ultimate' ? 18 : m.tier === 'special' ? 12.5 : 8.5) * scale * (0.55 + pulse * 0.6)
   const a = alpha * pulse * (1 - phaseInfo.attackK * 0.65)
-  drawGlowingOrb(ctx, sourceX, sourceY, r * 1.45, profile.palette.glow, '#ffffff', a * 0.6)
-  drawFourPointFlare(
-    ctx,
-    sourceX,
-    sourceY,
-    r,
-    profile.palette.primary,
-    profile.palette.tertiary,
-    a,
-    phaseInfo.progress * 3.5,
-  )
+
+  drawAdditiveGlow(ctx, sourceX, sourceY, r * 1.65, profile.palette.glow, '#ffffff', a * 0.68, true)
+  drawOpticalFlare(ctx, sourceX, sourceY, r * 1.25, profile.palette.primary, profile.palette.tertiary, a, phaseInfo.progress * 3.8, true)
+
+  if (m.tier !== 'basic') {
+    const focusR = Math.max(2, r * (1.25 - phaseInfo.prepK * 0.8))
+    drawFeatheredShockwave(ctx, sourceX, sourceY, focusR, focusR, profile.palette.primary, '#ffffff', a * 0.65, 1.3 * scale)
+  }
 }
 
-/** Layer 2: WeaponTrail — directional sweeping crescent arcs & slash ribbons */
+/** Layer 2: WeaponTrail — directional sweeping gradient crescent arcs & kinetic speed lines */
 export function drawWeaponTrailLayer(
   ctx: CanvasRenderingContext2D,
   m: ModularLayerContext,
@@ -1235,27 +1217,31 @@ export function drawWeaponTrailLayer(
   if (trailK <= 0.02 || phaseInfo.fadeAlpha <= 0.02) return
   const cx = opts?.x ?? targetX - 4 * scale
   const cy = opts?.y ?? targetY
-  const baseR = (opts?.radius ?? (m.tier === 'ultimate' ? 24 : 16)) * scale
+  const baseR = (opts?.radius ?? (m.tier === 'ultimate' ? 25 : 17)) * scale
   const count = opts?.count ?? (m.tier === 'basic' ? 1 : 2)
   for (let i = 0; i < count; i++) {
-    const startA = -1.15 + trailK * 0.55 + (opts?.angleOffset ?? 0) + i * 0.65
-    const endA = 1.05 + trailK * 0.55 + (opts?.angleOffset ?? 0) + i * 0.65
+    const startA = -1.2 + trailK * 0.6 + (opts?.angleOffset ?? 0) + i * 0.68
+    const endA = 1.1 + trailK * 0.6 + (opts?.angleOffset ?? 0) + i * 0.68
     drawTaperedCrescentSlash(
       ctx,
       cx,
       cy,
       baseR * (1 + i * 0.22 + trailK * 0.18),
-      (4.2 - i * 1.1) * scale,
+      (4.6 - i * 1.05) * scale,
       startA,
       endA,
       i === 0 ? profile.palette.primary : profile.palette.secondary,
       profile.palette.tertiary,
-      alpha * phaseInfo.fadeAlpha * (1 - i * 0.25),
+      alpha * phaseInfo.fadeAlpha * (1 - i * 0.22),
     )
+    // Velocity spark riding the leading edge of the slash arc
+    const tipX = cx + Math.cos(endA) * baseR * (1 + i * 0.22 + trailK * 0.18)
+    const tipY = cy + Math.sin(endA) * baseR * (1 + i * 0.22 + trailK * 0.18) * 0.85
+    drawVelocitySpark(ctx, tipX, tipY, endA + Math.PI / 2, 11 * scale, 1.4 * scale, profile.palette.primary, '#ffffff', alpha * phaseInfo.fadeAlpha * 0.85)
   }
 }
 
-/** Layer 3: Projectile — styled moving projectile with ribbon/comet wake */
+/** Layer 3: Projectile — glowing modern projectile with tapered gradient ribbon wake */
 export function drawProjectileLayer(
   ctx: CanvasRenderingContext2D,
   m: ModularLayerContext,
@@ -1269,103 +1255,134 @@ export function drawProjectileLayer(
   const angle = Math.atan2(dy, dx)
   const px = sourceX + dx * k
   const py = sourceY + dy * k - (profile.jobId === 'nekobaku' ? Math.sin(k * Math.PI) * 18 * scale : 0)
+  const a = alpha * phaseInfo.fadeAlpha
 
-  ctx.save()
-  ctx.globalAlpha = alpha * phaseInfo.fadeAlpha
   if (profile.jobId === 'archer') {
-    // Sleek emerald gale arrow + wind stream lines
+    // Sleek emerald gale arrow with glowing wind-cone slipstream
+    drawAdditiveGlow(ctx, px, py, 10 * scale, profile.palette.glow, '#ffffff', a * 0.5, true)
+    ctx.save()
     ctx.translate(px, py)
     ctx.rotate(angle)
-    ctx.strokeStyle = profile.palette.secondary
-    ctx.lineWidth = 2.2 * scale
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = a
+
+    const tailGrad = ctx.createLinearGradient(-26 * scale, 0, 8 * scale, 0)
+    tailGrad.addColorStop(0, rgba(profile.palette.primary, 0))
+    tailGrad.addColorStop(0.55, profile.palette.secondary)
+    tailGrad.addColorStop(1, '#ffffff')
+    ctx.strokeStyle = tailGrad
+    ctx.lineWidth = 2.6 * scale
+    ctx.lineCap = 'round'
     ctx.beginPath()
-    ctx.moveTo(-22 * scale, 0)
-    ctx.lineTo(6 * scale, 0)
+    ctx.moveTo(-26 * scale, 0)
+    ctx.lineTo(8 * scale, 0)
     ctx.stroke()
-    ctx.fillStyle = profile.palette.tertiary
+
+    // Wind slipstream curves
+    ctx.strokeStyle = rgba(profile.palette.secondary, 0.65)
+    ctx.lineWidth = 1.2 * scale
     ctx.beginPath()
-    ctx.moveTo(11 * scale, 0)
-    ctx.lineTo(3 * scale, -3.2 * scale)
-    ctx.lineTo(5 * scale, 0)
-    ctx.lineTo(3 * scale, 3.2 * scale)
+    ctx.moveTo(8 * scale, 0)
+    ctx.quadraticCurveTo(-4 * scale, -6 * scale, -18 * scale, -7 * scale)
+    ctx.moveTo(8 * scale, 0)
+    ctx.quadraticCurveTo(-4 * scale, 6 * scale, -18 * scale, 7 * scale)
+    ctx.stroke()
+
+    // Luminous arrowhead
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.moveTo(13 * scale, 0)
+    ctx.lineTo(3 * scale, -3.5 * scale)
+    ctx.lineTo(5.5 * scale, 0)
+    ctx.lineTo(3 * scale, 3.5 * scale)
     ctx.closePath()
     ctx.fill()
-    // Feather fletching
-    ctx.strokeStyle = profile.palette.primary
-    ctx.lineWidth = 1.4 * scale
-    ctx.beginPath()
-    ctx.moveTo(-14 * scale, 0)
-    ctx.lineTo(-19 * scale, -3 * scale)
-    ctx.moveTo(-14 * scale, 0)
-    ctx.lineTo(-19 * scale, 3 * scale)
-    ctx.stroke()
+    ctx.restore()
   } else if (profile.jobId === 'nekobaku') {
-    drawAlchemicalFlask(
-      ctx,
-      px,
-      py,
-      4.5 * scale,
-      k * 10,
-      profile.palette.primary,
-      profile.palette.secondary,
-      alpha,
-    )
+    drawVelocitySpark(ctx, px - Math.cos(angle) * 8 * scale, py - Math.sin(angle) * 8 * scale, angle, 18 * scale, 2.2 * scale, profile.palette.secondary, '#ffffff', a * 0.65)
+    drawAlchemicalFlask(ctx, px, py, 4.8 * scale, k * 11, profile.palette.primary, profile.palette.secondary, a)
   } else if (profile.jobId === 'merchant') {
-    drawGoldCoin(ctx, px, py, 4.5 * scale, k * 14, profile.palette.primary, profile.palette.secondary, alpha)
+    drawVelocitySpark(ctx, px - Math.cos(angle) * 7 * scale, py - Math.sin(angle) * 7 * scale, angle, 20 * scale, 2.1 * scale, profile.palette.primary, '#fef08a', a * 0.72)
+    drawGoldCoin(ctx, px, py, 4.6 * scale, k * 14, profile.palette.primary, profile.palette.secondary, a)
   } else if (profile.jobId === 'wicked_necromancer') {
-    drawGlowingOrb(ctx, px, py, 9 * scale, profile.palette.primary, profile.palette.tertiary, alpha * 0.9)
-    drawGlowingOrb(ctx, px - Math.cos(angle) * 7 * scale, py - Math.sin(angle) * 7 * scale, 6 * scale, profile.palette.secondary, profile.palette.primary, alpha * 0.7)
+    for (let t = 3; t >= 1; t--) {
+      const f = Math.max(0, k - t * 0.065)
+      const wx = sourceX + dx * f
+      const wy = sourceY + dy * f + Math.sin(f * 14 + t) * 2.5 * scale
+      drawAdditiveGlow(ctx, wx, wy, (9 - t * 1.8) * scale, profile.palette.primary, profile.palette.tertiary, a * (0.6 - t * 0.14), true)
+    }
+    drawAdditiveGlow(ctx, px, py, 12 * scale, profile.palette.primary, '#ffffff', a * 0.92, true)
+    drawOpticalFlare(ctx, px, py, 7.5 * scale, profile.palette.tertiary, '#ffffff', a * 0.8, k * 6, true)
   } else {
-    // Arcane / Holy / Royal Luminous Bolt with gradient comet tail
-    drawGlowingOrb(ctx, px, py, 8.5 * scale, profile.palette.primary, '#ffffff', alpha)
-    ctx.strokeStyle = profile.palette.secondary
-    ctx.lineWidth = 2.6 * scale
+    // Modern Luminous Energy Bolt with tapered plasma comet ribbon
+    const tailLen = 26 * scale
+    const tx = px - Math.cos(angle) * tailLen
+    const ty = py - Math.sin(angle) * tailLen
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = a
+    const grad = ctx.createLinearGradient(tx, ty, px, py)
+    grad.addColorStop(0, rgba(profile.palette.secondary, 0))
+    grad.addColorStop(0.55, rgba(profile.palette.primary, 0.85))
+    grad.addColorStop(1, '#ffffff')
+    ctx.strokeStyle = grad
+    ctx.lineWidth = 4.2 * scale
+    ctx.lineCap = 'round'
     ctx.beginPath()
-    ctx.moveTo(px - Math.cos(angle) * 18 * scale, py - Math.sin(angle) * 18 * scale)
+    ctx.moveTo(tx, ty)
     ctx.lineTo(px, py)
     ctx.stroke()
+    ctx.restore()
+
+    drawAdditiveGlow(ctx, px, py, 10.5 * scale, profile.palette.primary, '#ffffff', a * 0.95, true)
+    drawOpticalFlare(ctx, px, py, 7.5 * scale, profile.palette.secondary, '#ffffff', a * 0.88, angle, true)
   }
-  ctx.restore()
 }
 
-/** Layer 4: MagicCircle — multi-ring rotating geometric spell & sanctuary circles */
+/** Layer 4: MagicCircle — high-DPI 2.5D projected isometric arcane seals with additive bloom */
 export function drawMagicCircleLayer(
   ctx: CanvasRenderingContext2D,
   m: ModularLayerContext,
   opts?: { x?: number; y?: number; radius?: number; sides?: number; innerSides?: number },
 ) {
   const { profile, phaseInfo, targetX, floorY, scale, alpha } = m
-  const appear = Math.min(1, phaseInfo.castK * 1.4)
+  const appear = Math.min(1, phaseInfo.castK * 1.45)
   if (appear <= 0.01) return
   const cx = opts?.x ?? targetX
   const cy = opts?.y ?? floorY
-  const rx = (opts?.radius ?? (m.tier === 'ultimate' ? 30 : 20)) * scale * (0.55 + appear * 0.45)
+  const rx = (opts?.radius ?? (m.tier === 'ultimate' ? 32 : 21)) * scale * (0.58 + appear * 0.42)
   const ry = rx * 0.38
-  const spin = phaseInfo.progress * 2.8
+  const spin = phaseInfo.progress * 2.6
   const a = alpha * phaseInfo.fadeAlpha * appear
 
-  ctx.save()
-  ctx.globalAlpha = a
-  ctx.strokeStyle = profile.palette.primary
-  ctx.lineWidth = 1.8 * scale
-  ctx.beginPath()
-  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-  ctx.stroke()
-
-  ctx.strokeStyle = profile.palette.secondary
-  ctx.lineWidth = 1.2 * scale
-  ctx.beginPath()
-  ctx.ellipse(cx, cy, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2)
-  ctx.stroke()
-
-  drawPolygonSigil(ctx, cx, cy, rx * 0.92, ry * 0.92, opts?.sides ?? 6, spin, profile.palette.tertiary, 1.1 * scale, a * 0.85)
-  if (opts?.innerSides) {
-    drawPolygonSigil(ctx, cx, cy, rx * 0.88, ry * 0.88, opts.innerSides, -spin * 1.2, profile.palette.secondary, 1.0 * scale, a * 0.75)
-  }
-  ctx.restore()
+  drawModernMagicSeal(
+    ctx,
+    cx,
+    cy,
+    rx,
+    ry,
+    profile.palette.primary,
+    profile.palette.tertiary,
+    opts?.sides ?? 6,
+    opts?.innerSides ?? (m.tier === 'ultimate' ? 4 : 0),
+    spin,
+    a * 0.95,
+  )
+  // Soft counter-rotating inner pulse ring
+  drawFeatheredShockwave(
+    ctx,
+    cx,
+    cy,
+    rx * 0.62,
+    ry * 0.62,
+    profile.palette.secondary,
+    '#ffffff',
+    a * 0.48,
+    1.2 * scale,
+  )
 }
 
-/** Layer 5: Impact — sharp crisp impact cross-flares, shock rings, and strike flashes */
+/** Layer 5: Impact — crisp optical lens cross-flare, radial kinetic speed rays, and feathered shock rings */
 export function drawImpactLayer(
   ctx: CanvasRenderingContext2D,
   m: ModularLayerContext,
@@ -1376,23 +1393,44 @@ export function drawImpactLayer(
   if (imp <= 0.02) return
   const cx = opts?.x ?? targetX
   const cy = opts?.y ?? targetY
-  const r = (opts?.radius ?? (m.tier === 'ultimate' ? 26 : 16)) * scale
+  const r = (opts?.radius ?? (m.tier === 'ultimate' ? 28 : 17)) * scale
   const pop = Math.sin(Math.min(1, imp) * Math.PI)
-  const a = alpha * phaseInfo.fadeAlpha * (0.4 + pop * 0.6)
+  const a = alpha * phaseInfo.fadeAlpha * (0.45 + pop * 0.55)
 
-  drawGlowingOrb(ctx, cx, cy, r * (0.6 + imp * 0.55), profile.palette.glow, '#ffffff', a * 0.72)
-  drawFourPointFlare(ctx, cx, cy, r * (0.5 + pop * 0.75), profile.palette.primary, '#ffffff', a, imp * 1.2)
-  ctx.save()
-  ctx.globalAlpha = a * 0.85
-  ctx.strokeStyle = profile.palette.secondary
-  ctx.lineWidth = 1.6 * scale
-  ctx.beginPath()
-  ctx.arc(cx, cy, r * (0.35 + imp * 0.8), 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.restore()
+  drawAdditiveGlow(ctx, cx, cy, r * (0.65 + imp * 0.65), profile.palette.glow, '#ffffff', a * 0.85, true)
+  drawOpticalFlare(ctx, cx, cy, r * (0.6 + pop * 0.85), profile.palette.primary, '#ffffff', a, imp * 1.15, true)
+  drawFeatheredShockwave(
+    ctx,
+    cx,
+    cy,
+    r * (0.35 + imp * 0.85),
+    r * (0.35 + imp * 0.85),
+    profile.palette.secondary,
+    '#ffffff',
+    a * 0.9,
+    Math.max(1.2, (2.2 - imp * 1.1) * scale),
+  )
+
+  // Radial kinetic speed-line sparks
+  const streakCount = m.tier === 'ultimate' ? 8 : 5
+  for (let i = 0; i < streakCount; i++) {
+    const ang = (i * Math.PI * 2) / streakCount + imp * 0.6
+    const dist = r * (0.28 + imp * 0.72)
+    drawVelocitySpark(
+      ctx,
+      cx + Math.cos(ang) * dist,
+      cy + Math.sin(ang) * dist,
+      ang,
+      r * (0.45 + pop * 0.3),
+      1.3 * scale,
+      i % 2 === 0 ? profile.palette.primary : profile.palette.secondary,
+      '#ffffff',
+      a * 0.8,
+    )
+  }
 }
 
-/** Layer 6: Explosion — expanding layered spheres, shockwaves, and radial energy rings */
+/** Layer 6: Explosion — expanding layered additive plasma dome, dual shockwaves & speed bursts */
 export function drawExplosionLayer(
   ctx: CanvasRenderingContext2D,
   m: ModularLayerContext,
@@ -1403,21 +1441,53 @@ export function drawExplosionLayer(
   if (exp <= 0.01) return
   const cx = opts?.x ?? targetX
   const cy = opts?.y ?? targetY
-  const maxR = (opts?.radius ?? (m.tier === 'ultimate' ? 36 : 24)) * scale
+  const maxR = (opts?.radius ?? (m.tier === 'ultimate' ? 38 : 25)) * scale
   const a = alpha * Math.max(0, 1 - exp * 0.82) * phaseInfo.fadeAlpha
 
-  drawGlowingOrb(ctx, cx, cy, maxR * (0.35 + exp * 0.85), profile.palette.primary, profile.palette.tertiary, a * 0.9)
-  ctx.save()
-  ctx.globalAlpha = a
-  ctx.strokeStyle = profile.palette.secondary
-  ctx.lineWidth = (2.8 - exp * 1.6) * scale
-  ctx.beginPath()
-  ctx.arc(cx, cy, maxR * (0.28 + exp * 0.85), 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.restore()
+  drawAdditiveGlow(ctx, cx, cy, maxR * (0.45 + exp * 0.9), profile.palette.primary, '#ffffff', a * 0.95, true)
+  drawFeatheredShockwave(
+    ctx,
+    cx,
+    cy,
+    maxR * (0.3 + exp * 0.88),
+    maxR * (0.3 + exp * 0.88),
+    profile.palette.secondary,
+    '#ffffff',
+    a,
+    Math.max(1.2, (3.2 - exp * 1.8) * scale),
+  )
+  drawFeatheredShockwave(
+    ctx,
+    cx,
+    cy,
+    maxR * (0.18 + exp * 0.62),
+    maxR * (0.18 + exp * 0.62),
+    profile.palette.tertiary,
+    '#ffffff',
+    a * 0.72,
+    Math.max(0.9, (2.0 - exp * 1.1) * scale),
+  )
+
+  // Expanding radial blast rays
+  const rayCount = m.tier === 'ultimate' ? 10 : 6
+  for (let i = 0; i < rayCount; i++) {
+    const ang = (i * Math.PI * 2) / rayCount + 0.35
+    const dist = maxR * (0.22 + exp * 0.78)
+    drawVelocitySpark(
+      ctx,
+      cx + Math.cos(ang) * dist,
+      cy + Math.sin(ang) * dist,
+      ang,
+      maxR * 0.42 * (1 - exp * 0.45),
+      1.6 * scale,
+      i % 2 === 0 ? profile.palette.primary : profile.palette.tertiary,
+      '#ffffff',
+      a * 0.88,
+    )
+  }
 }
 
-/** Layer 7: Particles — deterministic fantasy particles framing the effect + pooled world particles */
+/** Layer 7: Particles — modern velocity-streaked sparks, glowing bokeh motes, crystals & petals */
 export function drawDeterministicClassParticles(
   ctx: CanvasRenderingContext2D,
   m: ModularLayerContext,
@@ -1448,32 +1518,30 @@ export function drawDeterministicClassParticles(
     if (shape === 'coin') {
       drawGoldCoin(ctx, px, py, 2.5 * scale, k * 10 + i, profile.palette.primary, profile.palette.secondary, a)
     } else if (shape === 'petal') {
-      drawSakuraPetal(ctx, px, py, 3.2 * scale, seedAng + k * 4, profile.palette.tertiary, '#ffffff', a)
+      drawSakuraPetal(ctx, px, py, 3.3 * scale, seedAng + k * 4, profile.palette.tertiary, '#ffffff', a)
     } else if (shape === 'bubble') {
+      const br = (2.6 + (i % 2) * 1.2) * scale
+      drawAdditiveGlow(ctx, px, py, br * 1.9, col, '#ffffff', a * 0.55, true)
       ctx.save()
-      ctx.globalAlpha = a * 0.85
-      ctx.strokeStyle = col
-      ctx.lineWidth = 1.1 * scale
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = a * 0.9
+      const bg = ctx.createRadialGradient(px - br * 0.3, py - br * 0.3, br * 0.1, px, py, br)
+      bg.addColorStop(0, '#ffffff')
+      bg.addColorStop(0.35, rgba(col, 0.35))
+      bg.addColorStop(0.85, rgba(col, 0.85))
+      bg.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = bg
       ctx.beginPath()
-      ctx.arc(px, py, (2.2 + (i % 2) * 1.1) * scale, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.fillStyle = '#ffffff'
-      ctx.beginPath()
-      ctx.arc(px - 0.6 * scale, py - 0.6 * scale, 0.7 * scale, 0, Math.PI * 2)
+      ctx.arc(px, py, br, 0, Math.PI * 2)
       ctx.fill()
       ctx.restore()
     } else if (shape === 'shard') {
       drawFacetedCrystal(ctx, px, py, 2.1 * scale, 3.8 * scale, seedAng, profile.palette, a)
-    } else if (shape === 'droplet') {
-      ctx.save()
-      ctx.globalAlpha = a
-      ctx.fillStyle = col
-      ctx.beginPath()
-      ctx.ellipse(px, py, 1.8 * scale, 2.8 * scale, seedAng, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
+    } else if (shape === 'droplet' || shape === 'ember' || shape === 'spark') {
+      drawVelocitySpark(ctx, px, py, seedAng, (5.5 + (i % 3) * 2.2) * scale, 1.35 * scale, col, '#ffffff', a * 0.92)
     } else {
-      drawFourPointFlare(ctx, px, py, 2.8 * scale, col, '#ffffff', a, seedAng)
+      drawAdditiveGlow(ctx, px, py, 3.8 * scale, col, '#ffffff', a * 0.65, true)
+      drawOpticalFlare(ctx, px, py, 3.2 * scale, col, '#ffffff', a * 0.88, seedAng, true)
     }
   }
 }
@@ -1489,64 +1557,91 @@ export function renderCombatParticlePool(
   for (const pt of list) {
     const a = Math.max(0, Math.min(1, pt.life / pt.maxLife))
     if (a <= 0.02) continue
-    if (!disableGlow) {
-      ctx.shadowColor = pt.color
-      ctx.shadowBlur = 4
-    }
     if (pt.shape === 'coin') {
       drawGoldCoin(ctx, pt.x, pt.y, pt.size, pt.rotation, pt.color, pt.secondaryColor, a)
     } else if (pt.shape === 'petal') {
       drawSakuraPetal(ctx, pt.x, pt.y, pt.size * 1.25, pt.rotation, pt.color, '#ffffff', a)
     } else if (pt.shape === 'bubble') {
-      ctx.globalAlpha = a * 0.85
-      ctx.strokeStyle = pt.color
-      ctx.lineWidth = 1
+      if (!disableGlow) drawAdditiveGlow(ctx, pt.x, pt.y, pt.size * 1.8, pt.color, '#ffffff', a * 0.48, true)
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = a * 0.9
+      const bg = ctx.createRadialGradient(pt.x - pt.size * 0.3, pt.y - pt.size * 0.3, 0.2, pt.x, pt.y, pt.size)
+      bg.addColorStop(0, '#ffffff')
+      bg.addColorStop(0.4, rgba(pt.color, 0.35))
+      bg.addColorStop(0.88, rgba(pt.color, 0.85))
+      bg.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = bg
       ctx.beginPath()
       ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2)
-      ctx.stroke()
-    } else if (pt.shape === 'droplet') {
-      ctx.globalAlpha = a
-      ctx.fillStyle = pt.color
-      ctx.beginPath()
-      ctx.ellipse(pt.x, pt.y, pt.size * 0.65, pt.size * 1.1, pt.rotation, 0, Math.PI * 2)
       ctx.fill()
+      ctx.restore()
+    } else if (pt.shape === 'droplet' || pt.shape === 'ember' || pt.shape === 'spark') {
+      const velAng = Math.atan2(pt.vy, pt.vx)
+      drawVelocitySpark(ctx, pt.x, pt.y, velAng, Math.max(5, pt.size * 2.6), Math.max(1, pt.size * 0.45), pt.color, '#ffffff', a)
     } else {
-      drawFourPointFlare(ctx, pt.x, pt.y, pt.size * 1.15, pt.color, pt.secondaryColor, a, pt.rotation)
+      drawAdditiveGlow(ctx, pt.x, pt.y, pt.size * 1.8, pt.color, pt.secondaryColor, a * 0.65, !disableGlow)
+      drawOpticalFlare(ctx, pt.x, pt.y, pt.size * 1.4, pt.color, pt.secondaryColor, a * 0.85, pt.rotation, !disableGlow)
     }
   }
   ctx.restore()
 }
 
-/** Layer 8: Aura — brief caster transformation/channeling aura during casting */
+/** Layer 8: Aura — brief caster volumetric glow & channeling aura during casting */
 export function drawCastingAuraLayer(ctx: CanvasRenderingContext2D, m: ModularLayerContext) {
   const { profile, phaseInfo, sourceX, floorY, scale, alpha } = m
   const castPresence = Math.sin(Math.min(1, phaseInfo.progress * 1.45) * Math.PI)
   if (castPresence <= 0.02) return
-  const a = alpha * castPresence * 0.85
+  const a = alpha * castPresence * 0.88
 
   if (profile.jobId === 'sinister' && m.tier === 'ultimate') {
-    // Infernal Awakening — brief translucent demon wing aura behind Dreadfang
-    ctx.save()
-    ctx.globalAlpha = a
+    // Infernal Awakening — feathered crimson plasma wings + dark eclipse halo + ember streaks
+    drawAdditiveGlow(ctx, sourceX, floorY - 18 * scale, 28 * scale, profile.palette.primary, profile.palette.tertiary, a * 0.56, true)
+    drawFeatheredShockwave(ctx, sourceX, floorY - 18 * scale, 18 * scale, 18 * scale, profile.palette.primary, '#ffffff', a * 0.6, 2 * scale)
     for (const side of [-1, 1] as const) {
-      ctx.fillStyle = profile.palette.dark
-      ctx.strokeStyle = profile.palette.primary
-      ctx.lineWidth = 1.6 * scale
-      ctx.beginPath()
-      ctx.moveTo(sourceX, floorY - 22 * scale)
-      ctx.quadraticCurveTo(sourceX + side * 26 * scale, floorY - 46 * scale, sourceX + side * 34 * scale, floorY - 14 * scale)
-      ctx.quadraticCurveTo(sourceX + side * 18 * scale, floorY - 18 * scale, sourceX, floorY - 14 * scale)
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
+      for (let b = 0; b < 3; b++) {
+        const ang = side === 1 ? -0.52 + b * 0.28 : Math.PI + 0.52 - b * 0.28
+        drawVelocitySpark(
+          ctx,
+          sourceX + side * (16 + b * 4) * scale,
+          floorY - (28 - b * 5) * scale,
+          ang,
+          (22 - b * 3) * scale,
+          (3.2 - b * 0.5) * scale,
+          b === 0 ? profile.palette.tertiary : profile.palette.primary,
+          '#ffffff',
+          a * (0.9 - b * 0.14),
+        )
+      }
+      drawTaperedCrescentSlash(
+        ctx,
+        sourceX + side * 6 * scale,
+        floorY - 22 * scale,
+        24 * scale,
+        5.5 * scale,
+        side === 1 ? -1.1 : Math.PI - 0.1,
+        side === 1 ? 0.1 : Math.PI + 1.1,
+        profile.palette.primary,
+        profile.palette.tertiary,
+        a * 0.85,
+      )
     }
-    ctx.restore()
   } else {
-    drawGlowingOrb(ctx, sourceX, floorY - 16 * scale, 18 * scale, profile.palette.glow, profile.palette.tertiary, a * 0.55)
+    drawVolumetricBeam(
+      ctx,
+      sourceX,
+      floorY - 42 * scale,
+      floorY,
+      11 * scale,
+      profile.palette.glow,
+      profile.palette.tertiary,
+      a * 0.36,
+    )
+    drawAdditiveGlow(ctx, sourceX, floorY - 16 * scale, 19 * scale, profile.palette.glow, profile.palette.tertiary, a * 0.58, true)
   }
 }
 
-/** Layer 9: GroundEffect — cracks, poison pools, barriers & shock rings anchored on floorY */
+/** Layer 9: GroundEffect — luminous fissures, glossy toxic pools, prison seals & feathered shock rings */
 export function drawGroundEffectLayer(
   ctx: CanvasRenderingContext2D,
   m: ModularLayerContext,
@@ -1557,56 +1652,60 @@ export function drawGroundEffectLayer(
   if (k <= 0.01) return
   const a = alpha * phaseInfo.fadeAlpha
 
-  ctx.save()
-  ctx.globalAlpha = a
   if (variant === 'fissure') {
-    // Titanfist Earthbreaker radiating glowing magma ground cracks
+    // Radial molten magma caldera + faceted eruption shards + concentric heatwave shockwaves
+    drawAdditiveGlow(ctx, targetX, floorY, (22 + k * 18) * scale, profile.palette.primary, '#ffffff', a * 0.72, true)
+    drawFeatheredShockwave(ctx, targetX, floorY, (12 + k * 24) * scale, (4.5 + k * 9) * scale, profile.palette.primary, profile.palette.tertiary, a * 0.9, 2.4 * scale)
     for (let i = 0; i < 6; i++) {
       const ang = (i * Math.PI) / 3 + 0.2
-      const len = (8 + k * 24) * scale
-      ctx.strokeStyle = i % 2 === 0 ? profile.palette.primary : profile.palette.tertiary
-      ctx.lineWidth = 2.4 * scale
-      ctx.beginPath()
-      ctx.moveTo(targetX, floorY)
-      const midX = targetX + Math.cos(ang) * len * 0.52 + Math.sin(i) * 3 * scale
-      const midY = floorY + Math.sin(ang) * len * 0.22
-      const endX = targetX + Math.cos(ang) * len
-      const endY = floorY + Math.sin(ang) * len * 0.36
-      ctx.lineTo(midX, midY)
-      ctx.lineTo(endX, endY)
-      ctx.stroke()
+      const dist = (8 + k * 24) * scale
+      const fx = targetX + Math.cos(ang) * dist
+      const fy = floorY + Math.sin(ang) * dist * 0.36
+      drawVelocitySpark(ctx, (targetX + fx) * 0.5, (floorY + fy) * 0.5, Math.atan2(fy - floorY, fx - targetX), dist * 0.95, 2.6 * scale, profile.palette.primary, '#ffffff', a * 0.9)
+      drawFacetedCrystal(ctx, fx, fy - k * 4 * scale, 2.4 * scale, 5.2 * scale, ang * 0.3, profile.palette, a * 0.85)
     }
   } else if (variant === 'toxic_pool') {
-    const grad = ctx.createRadialGradient(targetX, floorY, 2 * scale, targetX, floorY, 26 * scale)
-    grad.addColorStop(0, profile.palette.primary)
-    grad.addColorStop(0.65, profile.palette.secondary)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const rx = (13 + k * 19) * scale
+    const ry = (4.8 + k * 6.8) * scale
+    ctx.translate(targetX, floorY)
+    ctx.scale(1, ry / Math.max(0.01, rx))
+    const grad = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx)
+    grad.addColorStop(0, rgba(profile.palette.tertiary, 0.85))
+    grad.addColorStop(0.55, rgba(profile.palette.primary, 0.65))
+    grad.addColorStop(0.85, rgba(profile.palette.secondary, 0.42))
     grad.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.globalAlpha = a * 0.72
+    ctx.globalAlpha = a * 0.78
     ctx.fillStyle = grad
     ctx.beginPath()
-    ctx.ellipse(targetX, floorY, (12 + k * 18) * scale, (4.5 + k * 6.5) * scale, 0, 0, Math.PI * 2)
+    ctx.arc(0, 0, rx, 0, Math.PI * 2)
     ctx.fill()
+    ctx.restore()
+    drawFeatheredShockwave(ctx, targetX, floorY, (12 + k * 18) * scale, (4.5 + k * 6.5) * scale, profile.palette.primary, profile.palette.tertiary, a * 0.65, 1.4 * scale)
   } else if (variant === 'cursed_prison') {
-    drawMagicCircleLayer(ctx, m, { radius: 24, sides: 5, innerSides: 3 })
+    drawMagicCircleLayer(ctx, m, { radius: 25, sides: 5, innerSides: 3 })
+    const h = 28 * scale * Math.min(1, k * 1.4)
     for (const side of [-1, 1] as const) {
-      ctx.strokeStyle = profile.palette.tertiary
-      ctx.lineWidth = 1.6 * scale
-      ctx.beginPath()
-      ctx.moveTo(targetX + side * 16 * scale, floorY)
-      ctx.lineTo(targetX + side * 8 * scale, floorY - 26 * scale * Math.min(1, k * 1.4))
-      ctx.stroke()
+      drawVolumetricBeam(ctx, targetX + side * 12 * scale, floorY - h, floorY, 3.2 * scale, profile.palette.primary, profile.palette.tertiary, a * 0.72)
     }
   } else {
-    ctx.strokeStyle = variant === 'holy_seal' ? profile.palette.tertiary : profile.palette.primary
-    ctx.lineWidth = 2 * scale
-    ctx.beginPath()
-    ctx.ellipse(targetX, floorY, (10 + k * 22) * scale, (3.8 + k * 7.5) * scale, 0, 0, Math.PI * 2)
-    ctx.stroke()
+    const col = variant === 'holy_seal' ? profile.palette.tertiary : profile.palette.primary
+    drawFeatheredShockwave(
+      ctx,
+      targetX,
+      floorY,
+      (10 + k * 23) * scale,
+      (3.8 + k * 7.8) * scale,
+      col,
+      '#ffffff',
+      a * 0.9,
+      2.1 * scale,
+    )
   }
-  ctx.restore()
 }
 
-/** Layer 10: UltimateEffect — distinct monumental centerpiece per class */
+/** Layer 10: UltimateEffect — distinct monumental modern centerpiece per class */
 export function drawUltimateEffectLayer(ctx: CanvasRenderingContext2D, m: ModularLayerContext) {
   const { profile, phaseInfo, sourceX, targetX, targetY, floorY, scale, alpha } = m
   const k = phaseInfo.progress
@@ -1614,104 +1713,87 @@ export function drawUltimateEffectLayer(ctx: CanvasRenderingContext2D, m: Modula
 
   switch (profile.jobId) {
     case 'novice': {
-      // Rising Courage — radial silver-sky hero shockwave & cresting pillar
-      drawMagicCircleLayer(ctx, m, { x: sourceX, y: floorY, radius: 26, sides: 4, innerSides: 4 })
-      drawExplosionLayer(ctx, m, { x: targetX, y: targetY, radius: 34 })
-      drawTaperedCrescentSlash(ctx, targetX, targetY, (16 + k * 16) * scale, 5 * scale, -Math.PI, Math.PI * 0.35, profile.palette.secondary, '#ffffff', a)
+      // Rising Courage — volumetric silver-sky hero beacon + cresting nova shockwave
+      drawMagicCircleLayer(ctx, m, { x: sourceX, y: floorY, radius: 28, sides: 4, innerSides: 4 })
+      drawVolumetricBeam(ctx, targetX, targetY - 48 * scale, floorY, 13 * scale * Math.sin(Math.min(1, k) * Math.PI), profile.palette.secondary, '#ffffff', a * 0.65)
+      drawExplosionLayer(ctx, m, { x: targetX, y: targetY, radius: 36 })
+      drawTaperedCrescentSlash(ctx, targetX, targetY, (16 + k * 17) * scale, 5.4 * scale, -Math.PI, Math.PI * 0.35, profile.palette.secondary, '#ffffff', a)
       break
     }
     case 'swordsman': {
-      // Heaven Splitter — giant luminous royal-blue greatsword descending from heavens
-      drawMagicCircleLayer(ctx, m, { radius: 28, sides: 6 })
-      const drop = Math.min(1, Math.max(0, (k - 0.16) / 0.42))
-      const tipY = floorY - (1 - drop) * 56 * scale
+      // Heaven Splitter — celestial portal halo + giant plasma greatsword descending from heavens
+      drawMagicCircleLayer(ctx, m, { radius: 30, sides: 6, innerSides: 3 })
+      drawMagicCircleLayer(ctx, m, { x: targetX, y: targetY - 46 * scale, radius: 22, sides: 6 })
+      const drop = Math.min(1, Math.max(0, (k - 0.14) / 0.42))
+      const tipY = floorY - (1 - drop) * 58 * scale
       drawEnergySword(
         ctx,
         targetX,
         tipY,
-        44 * scale,
-        10 * scale,
+        46 * scale,
+        10.5 * scale,
         0,
         profile.palette.tertiary,
-        profile.palette.tertiary === '#2563eb' ? '#ffffff' : profile.palette.primary,
-        profile.palette.primary,
+        '#ffffff',
+        profile.palette.secondary,
         a,
       )
-      if (drop >= 0.9) {
+      if (drop >= 0.88) {
         drawGroundEffectLayer(ctx, m, 'shockwave')
-        drawExplosionLayer(ctx, m, { radius: 36 })
+        drawExplosionLayer(ctx, m, { radius: 38 })
       }
       break
     }
     case 'mage': {
-      // Astral Tempest — rotating multi-ring cosmic magic circle + violet-cyan crystal vortex
-      drawMagicCircleLayer(ctx, m, { radius: 32, sides: 8, innerSides: 4 })
+      // Astral Tempest — dual cosmic magic seals + orbiting faceted prisms & astral nova
+      drawMagicCircleLayer(ctx, m, { radius: 34, sides: 8, innerSides: 4 })
+      drawVolumetricBeam(ctx, targetX, targetY - 52 * scale, floorY, 12 * scale, profile.palette.primary, profile.palette.tertiary, a * 0.45)
       for (let i = 0; i < 6; i++) {
         const ang = k * 7 + (i * Math.PI) / 3
         const rx = Math.cos(ang) * (10 + phaseInfo.attackK * 22) * scale
         const ry = Math.sin(ang) * (5 + phaseInfo.attackK * 9) * scale - (i % 3) * 8 * scale
         drawFacetedCrystal(ctx, targetX + rx, targetY + ry, 3.2 * scale, 6 * scale, ang * 0.5, profile.palette, a)
       }
-      drawExplosionLayer(ctx, m, { radius: 34 })
+      drawExplosionLayer(ctx, m, { radius: 36 })
       break
     }
     case 'archer': {
-      // Celestial Rain — high sky magic halo + showering emerald-light arrows
-      drawMagicCircleLayer(ctx, m, { x: targetX, y: targetY - 34 * scale, radius: 26, sides: 6 })
+      // Celestial Rain — sky gale portal + raining luminous emerald arrow-lasers
+      drawMagicCircleLayer(ctx, m, { x: targetX, y: targetY - 36 * scale, radius: 28, sides: 6 })
       for (let i = 0; i < 10; i++) {
         const localK = (k * 1.9 + i * 0.13) % 1
         const ax = targetX + (i - 4.5) * 5.6 * scale
-        const ay = targetY - 36 * scale + localK * 48 * scale
-        ctx.save()
-        ctx.globalAlpha = a * 0.92
-        ctx.strokeStyle = i % 2 === 0 ? profile.palette.primary : profile.palette.secondary
-        ctx.lineWidth = 2.1 * scale
-        ctx.beginPath()
-        ctx.moveTo(ax - 3 * scale, ay - 13 * scale)
-        ctx.lineTo(ax, ay)
-        ctx.stroke()
-        drawFourPointFlare(ctx, ax, ay, 2.2 * scale, profile.palette.tertiary, '#ffffff', a)
-        ctx.restore()
+        const ay = targetY - 38 * scale + localK * 50 * scale
+        drawVelocitySpark(ctx, ax, ay, Math.PI * 0.44, 18 * scale, 1.8 * scale, i % 2 === 0 ? profile.palette.primary : profile.palette.secondary, '#ffffff', a * 0.94)
+        if (localK > 0.82) {
+          drawOpticalFlare(ctx, ax, floorY, 4.5 * scale, profile.palette.secondary, '#ffffff', a * 0.75, 0, true)
+        }
       }
       drawGroundEffectLayer(ctx, m, 'shockwave')
       break
     }
     case 'cleric': {
-      // Divine Judgment — radiant cathedral pillar of light descending onto golden sanctuary ring
-      drawMagicCircleLayer(ctx, m, { radius: 30, sides: 8, innerSides: 4 })
-      const beamW = (14 + Math.sin(k * Math.PI) * 8) * scale
-      const grad = ctx.createLinearGradient(targetX - beamW, targetY, targetX + beamW, targetY)
-      grad.addColorStop(0, 'rgba(255,255,255,0)')
-      grad.addColorStop(0.3, profile.palette.secondary)
-      grad.addColorStop(0.5, '#ffffff')
-      grad.addColorStop(0.7, profile.palette.tertiary)
-      grad.addColorStop(1, 'rgba(255,255,255,0)')
-      ctx.save()
-      ctx.globalAlpha = a * 0.85
-      ctx.fillStyle = grad
-      ctx.fillRect(targetX - beamW, targetY - 56 * scale, beamW * 2, floorY - targetY + 58 * scale)
-      ctx.restore()
-      drawImpactLayer(ctx, m, { radius: 24 })
+      // Divine Judgment — radiant cathedral volumetric beam descending onto golden sanctuary halo
+      drawMagicCircleLayer(ctx, m, { radius: 32, sides: 8, innerSides: 4 })
+      const beamHalfW = (11 + Math.sin(k * Math.PI) * 7) * scale
+      drawVolumetricBeam(ctx, targetX, targetY - 62 * scale, floorY + 2 * scale, beamHalfW, profile.palette.secondary, '#ffffff', a * 0.92)
+      drawFeatheredShockwave(ctx, targetX, targetY - 24 * scale, beamHalfW * 1.6, beamHalfW * 0.52, profile.palette.tertiary, '#ffffff', a * 0.75, 1.8 * scale)
+      drawImpactLayer(ctx, m, { radius: 26 })
       break
     }
     case 'merchant': {
-      // Treasure Storm — ornate chest opens & erupts golden coin storm
+      // Treasure Storm — glowing golden treasury seal + radiant vault burst & coin storm
       const openK = Math.min(1, k * 2.1)
-      ctx.save()
-      ctx.globalAlpha = a
-      // Ornate chest silhouette
-      ctx.fillStyle = '#92400e'
-      ctx.fillRect(targetX - 9 * scale, floorY - 12 * scale, 18 * scale, 12 * scale)
-      ctx.fillStyle = profile.palette.primary
-      ctx.fillRect(targetX - 10 * scale, floorY - (14 + openK * 5) * scale, 20 * scale, 5 * scale)
-      ctx.restore()
-      drawExplosionLayer(ctx, m, { radius: 30 })
+      drawMagicCircleLayer(ctx, m, { radius: 30, sides: 6 })
+      drawVolumetricBeam(ctx, targetX, floorY - 46 * scale, floorY, (8 + openK * 8) * scale, profile.palette.primary, '#ffffff', a * 0.62)
+      drawOpticalFlare(ctx, targetX, floorY - 8 * scale, (14 + openK * 10) * scale, profile.palette.primary, '#ffffff', a * 0.9, k * 2, true)
+      drawExplosionLayer(ctx, m, { radius: 32 })
       drawDeterministicClassParticles(ctx, m, { count: 16, radius: 36 })
       break
     }
     case 'thief': {
-      // Shadow Execution — deep purple domain + 4 shadow clones executing inward slashes
-      drawMagicCircleLayer(ctx, m, { radius: 28, sides: 5 })
+      // Shadow Execution — abyssal domain seal + 4 phantom clones executing razor crescent cuts
+      drawMagicCircleLayer(ctx, m, { radius: 30, sides: 5 })
       const cloneAngles = [-Math.PI * 0.78, -Math.PI * 0.22, Math.PI * 0.22, Math.PI * 0.78]
       cloneAngles.forEach((ang, idx) => {
         const dash = Math.sin(Math.min(1, k * 1.45) * Math.PI)
@@ -1719,107 +1801,110 @@ export function drawUltimateEffectLayer(ctx: CanvasRenderingContext2D, m: Modula
         const cx = targetX + Math.cos(ang) * dist
         const cy = targetY + Math.sin(ang) * dist * 0.55
         drawShadowCloneSilhouette(ctx, cx, cy, 0.85 * scale, cx < targetX ? 1 : -1, profile.palette.primary, profile.palette.dark, a * 0.88)
-        if (k > 0.32) {
-          drawTaperedCrescentSlash(ctx, targetX, targetY, (12 + idx * 3) * scale, 3.2 * scale, ang - 0.5, ang + 0.8, profile.palette.primary, '#ffffff', a)
+        drawVelocitySpark(ctx, cx, cy, ang + Math.PI, 14 * scale, 1.5 * scale, profile.palette.primary, profile.palette.tertiary, a * 0.7)
+        if (k > 0.3) {
+          drawTaperedCrescentSlash(ctx, targetX, targetY, (12 + idx * 3) * scale, 3.6 * scale, ang - 0.55, ang + 0.85, profile.palette.primary, '#ffffff', a)
         }
       })
       break
     }
     case 'kensei': {
-      // Thousand Petals — multi-angle razor flash cuts + glowing pink-white petals
+      // Thousand Petals — multi-angle razor-sharp optical flash cuts + glowing petal storm
       const slashSpecs = [
-        [-22, -16, 22, 16],
-        [-24, 14, 24, -14],
-        [-26, 0, 26, -4],
-        [0, -22, -4, 22],
-        [-16, -20, 18, 20],
+        [-24, -17, 24, 17],
+        [-26, 15, 26, -15],
+        [-28, 0, 28, -4],
+        [0, -24, -4, 24],
+        [-18, -22, 20, 22],
       ]
+      drawAdditiveGlow(ctx, targetX, targetY, 28 * scale, profile.palette.primary, '#ffffff', a * 0.45, true)
       slashSpecs.forEach(([x1, y1, x2, y2], idx) => {
         const local = Math.max(0, Math.min(1, k * 2.2 - idx * 0.14))
         if (local <= 0) return
-        ctx.save()
-        ctx.globalAlpha = a * (1 - local * 0.35)
-        ctx.strokeStyle = idx % 2 === 0 ? profile.palette.primary : '#ffffff'
-        ctx.lineWidth = (3.4 - idx * 0.25) * scale
-        ctx.beginPath()
-        ctx.moveTo(targetX + x1 * scale, targetY + y1 * scale)
-        ctx.lineTo(targetX + (x1 + (x2 - x1) * local) * scale, targetY + (y1 + (y2 - y1) * local) * scale)
-        ctx.stroke()
-        ctx.restore()
+        const sx = targetX + x1 * scale
+        const sy = targetY + y1 * scale
+        const ex = targetX + (x1 + (x2 - x1) * local) * scale
+        const ey = targetY + (y1 + (y2 - y1) * local) * scale
+        const ang = Math.atan2(ey - sy, ex - sx)
+        const len = Math.hypot(ex - sx, ey - sy)
+        drawVelocitySpark(ctx, (sx + ex) * 0.5, (sy + ey) * 0.5, ang, len * 1.15, (2.4 - idx * 0.2) * scale, idx % 2 === 0 ? profile.palette.primary : profile.palette.tertiary, '#ffffff', a * (1 - local * 0.25))
       })
       drawDeterministicClassParticles(ctx, m, { count: 16, radius: 34 })
       break
     }
     case 'iron_fist': {
-      // Earthbreaker — colossal blazing meteor fist slam + glowing magma fissures
+      // Earthbreaker — colossal blazing meteor fist streak + molten ground fissures & dual shockwave
       const slamK = Math.min(1, k * 2.1)
-      const fy = floorY - (1 - slamK) * 44 * scale
-      drawGlowingOrb(ctx, targetX, fy, 16 * scale, profile.palette.primary, profile.palette.tertiary, a * 0.9)
-      if (slamK >= 0.75) {
+      const fy = floorY - (1 - slamK) * 48 * scale
+      drawVelocitySpark(ctx, targetX, fy - 10 * scale, Math.PI * 0.5, 26 * scale, 5 * scale, profile.palette.primary, '#ffffff', a * (1 - slamK * 0.4))
+      drawAdditiveGlow(ctx, targetX, fy, 18 * scale, profile.palette.primary, '#ffffff', a * 0.95, true)
+      if (slamK >= 0.72) {
         drawGroundEffectLayer(ctx, m, 'fissure')
-        drawExplosionLayer(ctx, m, { radius: 34 })
+        drawExplosionLayer(ctx, m, { radius: 38 })
       }
       break
     }
     case 'wicked_necromancer': {
-      // Reaper's Domain — abyssal grimoire seal + swirling spectral spirits & scythe crescents
-      drawMagicCircleLayer(ctx, m, { radius: 32, sides: 6, innerSides: 3 })
+      // Reaper's Domain — abyssal grimoire seal + swirling spectral scythes & soul cage
+      drawMagicCircleLayer(ctx, m, { radius: 34, sides: 6, innerSides: 3 })
       for (let i = 0; i < 4; i++) {
         const ang = k * 5.2 + (i * Math.PI) / 2
         const sx = targetX + Math.cos(ang) * 22 * scale
         const sy = targetY + Math.sin(ang) * 10 * scale - 6 * scale
-        drawGlowingOrb(ctx, sx, sy, 8 * scale, profile.palette.primary, profile.palette.tertiary, a)
-        drawTaperedCrescentSlash(ctx, sx, sy, 10 * scale, 3 * scale, ang, ang + 1.8, profile.palette.secondary, profile.palette.tertiary, a)
+        drawAdditiveGlow(ctx, sx, sy, 9 * scale, profile.palette.primary, profile.palette.tertiary, a, true)
+        drawTaperedCrescentSlash(ctx, sx, sy, 10.5 * scale, 3.4 * scale, ang, ang + 1.85, profile.palette.secondary, profile.palette.tertiary, a)
       }
       drawGroundEffectLayer(ctx, m, 'cursed_prison')
       break
     }
     case 'the_king': {
-      // Imperial Judgment — crown halo above + descending giant royal gold-crimson greatsword
-      drawMagicCircleLayer(ctx, m, { radius: 32, sides: 8 })
-      drawPolygonSigil(ctx, targetX, targetY - 46 * scale, 14 * scale, 5 * scale, 6, k * 2, profile.palette.primary, 1.8 * scale, a)
-      const drop = Math.min(1, Math.max(0, (k - 0.14) / 0.44))
-      drawEnergySword(
-        ctx,
-        targetX,
-        floorY - (1 - drop) * 56 * scale,
-        48 * scale,
-        12 * scale,
-        0,
-        profile.palette.primary,
-        '#ffffff',
-        profile.palette.tertiary,
-        a,
-      )
+      // Imperial Judgment — Sovereign Gate of Royal Blades: overhead golden crown halo launching 5 royal crimson-gold blades + coin tempest
+      drawMagicCircleLayer(ctx, m, { radius: 34, sides: 8, innerSides: 4 })
+      drawModernMagicSeal(ctx, targetX, targetY - 48 * scale, 22 * scale, 7 * scale, profile.palette.primary, '#ffffff', 8, 4, k * 2.5, a)
+      for (let b = 0; b < 5; b++) {
+        const localK = Math.max(0, Math.min(1, k * 1.85 - b * 0.12))
+        if (localK <= 0.02) continue
+        const offsetX = (b - 2) * 10 * scale
+        const tilt = (b - 2) * 0.16
+        const tipX = targetX + offsetX * (0.4 + localK * 0.6)
+        const tipY = floorY - (1 - localK) * 52 * scale
+        drawEnergySword(
+          ctx,
+          tipX,
+          tipY,
+          (30 + (b === 2 ? 12 : 0)) * scale,
+          (6.5 + (b === 2 ? 2.5 : 0)) * scale,
+          tilt,
+          b % 2 === 0 ? profile.palette.primary : profile.palette.tertiary,
+          '#ffffff',
+          profile.palette.primary,
+          a * 0.92,
+        )
+      }
       drawExplosionLayer(ctx, m, { radius: 36 })
+      drawDeterministicClassParticles(ctx, m, { count: 14, radius: 34 })
       break
     }
     case 'sinister': {
-      // Infernal Awakening — demon wing aura + abyssal pentagram + dark-crimson fire wave
+      // Infernal Awakening — demon wing aura + abyssal pentagram + triple crimson energy crescents
       drawCastingAuraLayer(ctx, m)
-      drawMagicCircleLayer(ctx, m, { radius: 30, sides: 5 })
-      drawExplosionLayer(ctx, m, { radius: 34 })
+      drawMagicCircleLayer(ctx, m, { radius: 32, sides: 5 })
+      drawExplosionLayer(ctx, m, { radius: 36 })
       for (const tilt of [-0.55, 0, 0.55]) {
-        drawTaperedCrescentSlash(ctx, targetX, targetY, (16 + k * 14) * scale, 4.2 * scale, tilt - 1.1, tilt + 1.1, profile.palette.primary, profile.palette.tertiary, a)
+        drawTaperedCrescentSlash(ctx, targetX, targetY, (16 + k * 14) * scale, 4.4 * scale, tilt - 1.15, tilt + 1.15, profile.palette.primary, profile.palette.tertiary, a)
       }
       break
     }
     case 'templar': {
-      // Aegis Dominion — monumental golden-white hexagonal sanctuary ring + crest slam
-      drawMagicCircleLayer(ctx, m, { radius: 34, sides: 6, innerSides: 6 })
-      ctx.save()
-      ctx.globalAlpha = a * 0.72
-      ctx.strokeStyle = profile.palette.tertiary
-      ctx.lineWidth = 2.4 * scale
-      ctx.beginPath()
-      ctx.arc(targetX, targetY, (14 + k * 22) * scale, Math.PI, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
-      drawImpactLayer(ctx, m, { radius: 26 })
+      // Aegis Dominion — monumental golden-white hexagonal sanctuary dome & radiant pulse
+      drawMagicCircleLayer(ctx, m, { radius: 36, sides: 6, innerSides: 6 })
+      drawFeatheredShockwave(ctx, targetX, targetY, (15 + k * 24) * scale, (15 + k * 24) * scale, profile.palette.tertiary, '#ffffff', a * 0.8, 2.5 * scale)
+      drawVolumetricBeam(ctx, targetX, targetY - 44 * scale, floorY, 10 * scale, profile.palette.tertiary, '#ffffff', a * 0.52)
+      drawImpactLayer(ctx, m, { radius: 28 })
       break
     }
     case 'nekobaku': {
-      // Mad Alchemist — multi-flask volley triggering chained colorful explosions
+      // Mad Alchemist — chained colorful neon flask volley & cascading optical explosions
       for (let i = 0; i < 4; i++) {
         const localK = Math.max(0, Math.min(1, k * 1.85 - i * 0.18))
         const tx = targetX + (i - 1.5) * 11 * scale
@@ -1841,41 +1926,53 @@ export function drawUltimateEffectLayer(ctx: CanvasRenderingContext2D, m: Modula
         } else {
           const bk = (localK - 0.45) / 0.55
           const col = i === 0 ? profile.palette.primary : i === 1 ? profile.palette.secondary : profile.palette.tertiary
-          drawGlowingOrb(ctx, tx, ty, (8 + bk * 16) * scale, col, '#ffffff', a * (1 - bk * 0.75))
+          drawAdditiveGlow(ctx, tx, ty, (9 + bk * 18) * scale, col, '#ffffff', a * (1 - bk * 0.72), true)
+          drawFeatheredShockwave(ctx, tx, ty, (6 + bk * 16) * scale, (6 + bk * 16) * scale, col, '#ffffff', a * (1 - bk * 0.8), 1.6 * scale)
         }
       }
       drawDeterministicClassParticles(ctx, m, { count: 16, radius: 34 })
       break
     }
     case 'mamushi': {
-      // Toxic Dominion — venom puddle + coiling shadow serpent lunging across target
+      // Toxic Dominion — luminous venom nebula pool + orbiting plasma vortex orbs & twin crescent serpent fangs
       drawGroundEffectLayer(ctx, m, 'toxic_pool')
       const serpentProgress = Math.min(1, k * 1.4)
-      ctx.save()
-      ctx.globalAlpha = a * 0.92
-      ctx.strokeStyle = profile.palette.secondary
-      ctx.lineWidth = 6 * scale
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      for (let s = 0; s <= 14; s++) {
-        const f = (s / 14) * serpentProgress
+      const segs = 12
+      for (let s = 0; s < segs; s++) {
+        const f = (s / segs) * serpentProgress
         const sx = sourceX + (targetX + 16 * scale - sourceX) * f
         const sy = targetY + Math.sin(f * Math.PI * 3.2 + k * 6) * 11 * scale
-        if (s === 0) ctx.moveTo(sx, sy)
-        else ctx.lineTo(sx, sy)
+        const segScale = 0.45 + (s / segs) * 0.65
+        drawAdditiveGlow(
+          ctx,
+          sx,
+          sy,
+          6.5 * segScale * scale,
+          s % 2 === 0 ? profile.palette.primary : profile.palette.secondary,
+          profile.palette.tertiary,
+          a * 0.78,
+          true,
+        )
+        if (s > 0) {
+          const pf = ((s - 1) / segs) * serpentProgress
+          const px = sourceX + (targetX + 16 * scale - sourceX) * pf
+          const py = targetY + Math.sin(pf * Math.PI * 3.2 + k * 6) * 11 * scale
+          const segAng = Math.atan2(sy - py, sx - px)
+          drawVelocitySpark(ctx, (sx + px) * 0.5, (sy + py) * 0.5, segAng, 10 * segScale * scale, 2.2 * segScale * scale, profile.palette.primary, '#ffffff', a * 0.88)
+        }
       }
-      ctx.stroke()
-      ctx.strokeStyle = profile.palette.primary
-      ctx.lineWidth = 2.8 * scale
-      ctx.stroke()
-      ctx.restore()
+      const headX = sourceX + (targetX + 16 * scale - sourceX) * serpentProgress
+      const headY = targetY + Math.sin(serpentProgress * Math.PI * 3.2 + k * 6) * 11 * scale
+      drawTaperedCrescentSlash(ctx, headX, headY - 4 * scale, 11 * scale, 3.2 * scale, -0.6, 0.9, profile.palette.primary, '#ffffff', a * 0.9)
+      drawTaperedCrescentSlash(ctx, headX, headY + 4 * scale, 11 * scale, 3.2 * scale, -0.9, 0.6, profile.palette.secondary, profile.palette.tertiary, a * 0.9)
+      drawOpticalFlare(ctx, headX, headY, 9.5 * scale, profile.palette.primary, profile.palette.tertiary, a, k * 4, true)
       drawDeterministicClassParticles(ctx, m, { count: 14, radius: 30 })
       break
     }
   }
 }
 
-// ── Master 15-Class Unified Renderer ────────────────────────────────────────
+// ── Master 15-Class & 60-Skill Unified Renderer ─────────────────────────────
 
 export interface ClassCombatVfxDrawOptions {
   jobId: string
@@ -1892,12 +1989,80 @@ export interface ClassCombatVfxDrawOptions {
   disableGlow?: boolean
 }
 
+function drawHealSanctuaryEffect(
+  ctx: CanvasRenderingContext2D,
+  m: ModularLayerContext,
+  sides = 6,
+  withHexShield = false,
+) {
+  const { profile, phaseInfo, targetX, targetY, floorY, scale, alpha } = m
+  const a = alpha * phaseInfo.fadeAlpha
+  drawMagicCircleLayer(ctx, m, { radius: 22, sides, innerSides: sides >= 6 ? 4 : 0 })
+  drawGroundEffectLayer(ctx, m, 'holy_seal')
+  drawVolumetricBeam(
+    ctx,
+    targetX,
+    floorY - 44 * scale,
+    floorY,
+    10 * scale,
+    profile.palette.primary,
+    '#ffffff',
+    a * 0.62,
+  )
+  drawAdditiveGlow(ctx, targetX, targetY, 20 * scale, profile.palette.glow, '#ffffff', a * 0.65, true)
+  if (withHexShield) {
+    drawHexShieldDome(
+      ctx,
+      targetX,
+      floorY - 14 * scale,
+      19 * scale,
+      19 * scale,
+      profile.palette.primary,
+      profile.palette.tertiary,
+      phaseInfo.progress * 5,
+      a * 0.85,
+    )
+  }
+  for (let i = 0; i < 8; i++) {
+    const ang = phaseInfo.progress * 4.5 + (i * Math.PI) / 4
+    const rx = targetX + Math.cos(ang) * 14 * scale
+    const ry = floorY - ((phaseInfo.progress * 42 + i * 6) % 38) * scale
+    drawOpticalFlare(ctx, rx, ry, 4.2 * scale, i % 2 === 0 ? profile.palette.primary : profile.palette.secondary, '#ffffff', a * 0.9, ang, true)
+  }
+}
+
+function drawPiercingBeamEffect(
+  ctx: CanvasRenderingContext2D,
+  m: ModularLayerContext,
+  coneCount = 3,
+) {
+  const { profile, phaseInfo, sourceX, sourceY, targetX, targetY, scale, alpha } = m
+  const a = alpha * phaseInfo.fadeAlpha
+  const flight = Math.min(1, Math.max(0.08, phaseInfo.attackK * 1.45))
+  const dx = targetX + 16 * scale - sourceX
+  const dy = targetY - sourceY
+  const ang = Math.atan2(dy, dx)
+  const tipX = sourceX + dx * flight
+  const tipY = sourceY + dy * flight
+
+  drawVelocitySpark(ctx, (sourceX + tipX) * 0.5, (sourceY + tipY) * 0.5, ang, Math.hypot(tipX - sourceX, tipY - sourceY) * 1.05, 3.8 * scale, profile.palette.primary, '#ffffff', a * 0.92)
+  for (let i = 1; i <= coneCount; i++) {
+    const frac = (i / (coneCount + 0.5)) * flight
+    const cx = sourceX + dx * frac
+    const cy = sourceY + dy * frac
+    drawFeatheredShockwave(ctx, cx, cy, (2.5 + phaseInfo.attackK * 4) * scale, (6 + phaseInfo.attackK * 9) * scale, profile.palette.secondary, '#ffffff', a * 0.82, 1.4 * scale)
+  }
+  drawOpticalFlare(ctx, tipX, tipY, 11 * scale, profile.palette.primary, '#ffffff', a * 0.95, ang, true)
+  drawImpactLayer(ctx, m, { radius: 20 })
+}
+
 export function drawClassCombatVfx(
   ctx: CanvasRenderingContext2D,
   opts: ClassCombatVfxDrawOptions,
 ): void {
   const profile = getClassCombatVfxProfile(opts.jobId)
   const phaseInfo = evaluateCombatVfxPhase(opts.progress)
+  const canonicalSkill = opts.skillId ? normalizeSkillId(opts.skillId) : ''
   const m: ModularLayerContext = {
     profile,
     tier: opts.tier,
@@ -1913,10 +2078,6 @@ export function drawClassCombatVfx(
   }
 
   ctx.save()
-  if (!opts.disableGlow) {
-    ctx.shadowColor = profile.palette.glow
-    ctx.shadowBlur = Math.max(4, (opts.tier === 'ultimate' ? 10 : 6) * opts.scale)
-  }
 
   // Phase 1 & 2: Preparation & Casting
   drawAttackFlashLayer(ctx, m)
@@ -1924,81 +2085,213 @@ export function drawClassCombatVfx(
     drawCastingAuraLayer(ctx, m)
   }
 
-  // Tier dispatch
+  // Tier dispatch: 15 distinct Basic attacks + 60 unique skill-specific effects
   if (opts.tier === 'basic') {
-    const isProjectileJob =
-      profile.jobId === 'mage' ||
-      profile.jobId === 'archer' ||
-      profile.jobId === 'cleric' ||
-      profile.jobId === 'wicked_necromancer' ||
-      profile.jobId === 'nekobaku'
-    if (isProjectileJob) {
-      const flight = Math.min(1, phaseInfo.progress * 1.45)
-      if (flight < 0.96) drawProjectileLayer(ctx, m, flight)
-      if (phaseInfo.progress > 0.42) drawImpactLayer(ctx, m, { radius: 13 })
-    } else if (profile.jobId === 'sinister') {
-      // 3-streak demon claw tear
-      for (const off of [-6, 0, 6]) {
-        drawWeaponTrailLayer(ctx, m, { y: opts.targetY + off * opts.scale, radius: 13, angleOffset: 0.35, count: 1 })
-      }
-      drawImpactLayer(ctx, m, { radius: 12 })
-    } else if (profile.jobId === 'thief' || profile.jobId === 'mamushi') {
-      drawWeaponTrailLayer(ctx, m, { radius: 14, angleOffset: -0.4, count: 2 })
-      drawImpactLayer(ctx, m, { radius: 12 })
-    } else if (profile.jobId === 'iron_fist' || profile.jobId === 'templar') {
-      drawImpactLayer(ctx, m, { radius: 16 })
-      drawGroundEffectLayer(ctx, m, 'shockwave')
-    } else {
-      drawWeaponTrailLayer(ctx, m, { radius: 16, count: 1 })
-      drawImpactLayer(ctx, m, { radius: 12 })
-    }
-    drawDeterministicClassParticles(ctx, m, { count: 5, radius: 16 })
-  } else if (opts.tier === 'special') {
+    const a = opts.alpha * phaseInfo.fadeAlpha
     switch (profile.jobId) {
       case 'novice':
-        drawWeaponTrailLayer(ctx, m, { radius: 18, count: 2 })
-        drawProjectileLayer(ctx, m, Math.min(1, phaseInfo.attackK * 1.4))
-        drawExplosionLayer(ctx, m, { radius: 22 })
+        drawWeaponTrailLayer(ctx, m, { radius: 16, angleOffset: -0.25, count: 1 })
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY, 10 * opts.scale, profile.palette.secondary, '#ffffff', a, phaseInfo.progress * 4, true)
+        drawImpactLayer(ctx, m, { radius: 13 })
         break
       case 'swordsman':
-        // Whirlwind Blade
+        drawTaperedCrescentSlash(ctx, opts.targetX - 2 * opts.scale, opts.targetY, 20 * opts.scale, 5.2 * opts.scale, -1.15, 0.95, profile.palette.tertiary, '#ffffff', a)
+        drawFeatheredShockwave(ctx, opts.targetX, opts.floorY, (8 + phaseInfo.impactK * 14) * opts.scale, (3 + phaseInfo.impactK * 5) * opts.scale, profile.palette.secondary, '#ffffff', a * 0.85, 1.8 * opts.scale)
+        break
+      case 'mage': {
+        const flight = Math.min(1, phaseInfo.progress * 1.45)
+        drawModernMagicSeal(ctx, opts.sourceX, opts.sourceY, 9 * opts.scale, 9 * opts.scale, profile.palette.primary, profile.palette.tertiary, 6, 0, phaseInfo.progress * 4, a * 0.75)
+        if (flight < 0.96) drawProjectileLayer(ctx, m, flight)
+        if (phaseInfo.progress > 0.42) {
+          for (let c = 0; c < 3; c++) {
+            const ang = phaseInfo.progress * 5 + (c * Math.PI * 2) / 3
+            drawFacetedCrystal(ctx, opts.targetX + Math.cos(ang) * 9 * opts.scale, opts.targetY + Math.sin(ang) * 6 * opts.scale, 2.2 * opts.scale, 4.4 * opts.scale, ang, profile.palette, a * 0.9)
+          }
+          drawImpactLayer(ctx, m, { radius: 14 })
+        }
+        break
+      }
+      case 'archer': {
+        const flight = Math.min(1, phaseInfo.progress * 1.55)
+        if (flight < 0.96) drawProjectileLayer(ctx, m, flight)
+        if (phaseInfo.progress > 0.38) {
+          drawFeatheredShockwave(ctx, opts.targetX, opts.targetY, 6 * opts.scale, 10 * opts.scale, profile.palette.primary, '#ffffff', a * 0.8, 1.5 * opts.scale)
+          drawImpactLayer(ctx, m, { radius: 13 })
+        }
+        break
+      }
+      case 'cleric': {
+        const flight = Math.min(1, phaseInfo.progress * 1.5)
+        if (flight < 0.96) drawProjectileLayer(ctx, m, flight)
+        if (phaseInfo.progress > 0.42) {
+          drawVolumetricBeam(ctx, opts.targetX, opts.targetY - 26 * opts.scale, opts.floorY, 4.5 * opts.scale, profile.palette.secondary, '#ffffff', a * 0.78)
+          drawOpticalFlare(ctx, opts.targetX, opts.targetY, 13 * opts.scale, profile.palette.tertiary, '#ffffff', a, 0, true)
+        }
+        break
+      }
+      case 'merchant': {
+        const flight = Math.min(1, phaseInfo.progress * 1.5)
+        drawProjectileLayer(ctx, m, flight)
+        if (phaseInfo.progress > 0.44) {
+          for (const side of [-1, 1] as const) {
+            drawGoldCoin(ctx, opts.targetX + side * 6 * opts.scale, opts.targetY - (6 + phaseInfo.impactK * 5) * opts.scale, 3.6 * opts.scale, phaseInfo.progress * 16 + side, profile.palette.primary, profile.palette.secondary, a)
+          }
+          drawImpactLayer(ctx, m, { radius: 14 })
+        }
+        break
+      }
+      case 'thief':
+        drawShadowCloneSilhouette(ctx, (opts.sourceX + opts.targetX) * 0.52, opts.targetY, 0.72 * opts.scale, 1, profile.palette.primary, profile.palette.dark, a * 0.65)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 15 * opts.scale, 3.6 * opts.scale, -0.85, 0.75, profile.palette.primary, '#ffffff', a)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 15 * opts.scale, 3.2 * opts.scale, Math.PI - 0.75, Math.PI + 0.85, profile.palette.secondary, profile.palette.tertiary, a)
+        drawImpactLayer(ctx, m, { radius: 12 })
+        break
+      case 'kensei':
+        drawVelocitySpark(ctx, opts.targetX, opts.targetY, -0.18, 34 * opts.scale, 2.4 * opts.scale, profile.palette.primary, '#ffffff', a)
+        drawTaperedCrescentSlash(ctx, opts.targetX - 3 * opts.scale, opts.targetY, 18 * opts.scale, 3.8 * opts.scale, -0.95, 0.85, profile.palette.primary, '#ffffff', a)
+        for (let p = 0; p < 3; p++) {
+          drawSakuraPetal(ctx, opts.targetX + (p - 1) * 8 * opts.scale, opts.targetY - (4 + p * 3) * opts.scale, 3 * opts.scale, phaseInfo.progress * 6 + p, profile.palette.tertiary, '#ffffff', a * 0.9)
+        }
+        break
+      case 'iron_fist':
+        drawVelocitySpark(ctx, (opts.sourceX + opts.targetX) * 0.5, opts.targetY, 0, 22 * opts.scale, 3.4 * opts.scale, profile.palette.primary, '#ffffff', a)
+        drawImpactLayer(ctx, m, { radius: 18 })
+        drawGroundEffectLayer(ctx, m, 'shockwave')
+        break
+      case 'wicked_necromancer': {
+        const flight = Math.min(1, phaseInfo.progress * 1.45)
+        if (flight < 0.96) drawProjectileLayer(ctx, m, flight)
+        if (phaseInfo.progress > 0.4) {
+          drawModernMagicSeal(ctx, opts.targetX, opts.floorY, 13 * opts.scale, 5 * opts.scale, profile.palette.primary, profile.palette.tertiary, 5, 0, phaseInfo.progress * 5, a * 0.85)
+          for (let w = 0; w < 3; w++) {
+            const ang = phaseInfo.progress * 6 + (w * Math.PI * 2) / 3
+            drawAdditiveGlow(ctx, opts.targetX + Math.cos(ang) * 9 * opts.scale, opts.targetY - phaseInfo.impactK * 10 * opts.scale, 5 * opts.scale, profile.palette.primary, profile.palette.tertiary, a * 0.85, true)
+          }
+        }
+        break
+      }
+      case 'the_king':
+        drawModernMagicSeal(ctx, opts.targetX, opts.targetY - 14 * opts.scale, 9 * opts.scale, 3.5 * opts.scale, profile.palette.primary, '#ffffff', 6, 0, phaseInfo.progress * 3, a * 0.8)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 20 * opts.scale, 4.6 * opts.scale, -1.05, 1.05, profile.palette.primary, '#ffffff', a)
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY, 11 * opts.scale, profile.palette.tertiary, '#ffffff', a * 0.9, 0, true)
+        break
+      case 'sinister':
+        for (const off of [-5, 0, 5]) {
+          drawVelocitySpark(ctx, opts.targetX, opts.targetY + off * opts.scale, -0.45, 25 * opts.scale, 2.2 * opts.scale, off === 0 ? profile.palette.tertiary : profile.palette.primary, '#ffffff', a)
+        }
+        drawImpactLayer(ctx, m, { radius: 13 })
+        break
+      case 'templar':
+        drawHexShieldDome(ctx, opts.targetX - 4 * opts.scale, opts.targetY, 13 * opts.scale, 13 * opts.scale, profile.palette.tertiary, '#ffffff', phaseInfo.progress * 4, a * 0.88)
+        drawImpactLayer(ctx, m, { radius: 15 })
+        break
+      case 'nekobaku': {
+        const flight = Math.min(1, phaseInfo.progress * 1.42)
+        if (flight < 0.94) drawProjectileLayer(ctx, m, flight)
+        if (phaseInfo.progress > 0.42) {
+          drawFeatheredShockwave(ctx, opts.targetX, opts.targetY, (7 + phaseInfo.impactK * 12) * opts.scale, (7 + phaseInfo.impactK * 12) * opts.scale, profile.palette.primary, profile.palette.secondary, a * 0.9, 1.6 * opts.scale)
+          for (let b = 0; b < 4; b++) {
+            const ang = phaseInfo.progress * 5 + (b * Math.PI) / 2
+            drawAdditiveGlow(ctx, opts.targetX + Math.cos(ang) * 9 * opts.scale, opts.targetY - phaseInfo.impactK * 12 * opts.scale, 4.5 * opts.scale, b % 2 === 0 ? profile.palette.primary : profile.palette.secondary, '#ffffff', a * 0.85, true)
+          }
+        }
+        break
+      }
+      case 'mamushi':
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY - 3 * opts.scale, 14 * opts.scale, 3.2 * opts.scale, 0.15, Math.PI - 0.15, profile.palette.primary, '#ffffff', a, 1, 0.72)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY + 3 * opts.scale, 14 * opts.scale, 3.2 * opts.scale, -Math.PI + 0.15, -0.15, profile.palette.secondary, profile.palette.tertiary, a, 1, 0.72)
+        drawGroundEffectLayer(ctx, m, 'toxic_pool')
+        break
+    }
+    drawDeterministicClassParticles(ctx, m, { count: 6, radius: 17 })
+  } else if (opts.tier === 'special') {
+    const a = opts.alpha * phaseInfo.fadeAlpha
+    switch (canonicalSkill) {
+      // ── 01. Wayfarer (novice) ──
+      case 'power':
+        drawWeaponTrailLayer(ctx, m, { radius: 20, count: 2 })
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY, 15 * opts.scale, profile.palette.secondary, '#ffffff', a, phaseInfo.progress * 3, true)
+        drawImpactLayer(ctx, m, { radius: 19 })
+        break
+      case 'first-aid':
+        drawModernMagicSeal(ctx, opts.targetX, opts.floorY, 18 * opts.scale, 6.5 * opts.scale, profile.palette.secondary, '#ffffff', 4, 0, phaseInfo.progress * 2.2, a * 0.82)
+        for (let i = 0; i < 6; i++) {
+          const ang = (i * Math.PI) / 3 + phaseInfo.progress * 2.5
+          const rx = opts.targetX + Math.cos(ang) * 12 * opts.scale
+          const ry = opts.floorY - ((phaseInfo.progress * 34 + i * 6) % 32) * opts.scale
+          drawOpticalFlare(ctx, rx, ry, 4.2 * opts.scale, profile.palette.secondary, '#ffffff', a * 0.92, 0, true)
+        }
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY, 16 * opts.scale, profile.palette.secondary, '#ffffff', a * 0.9, 0, true)
+        break
+      case 'wayfarer-rush': {
+        const dashK = Math.min(1, phaseInfo.attackK * 1.45)
+        const rx = opts.sourceX + (opts.targetX - opts.sourceX) * dashK
+        drawVelocitySpark(ctx, (opts.sourceX + rx) * 0.5, opts.targetY, 0, Math.max(12, Math.abs(rx - opts.sourceX)), 3.2 * opts.scale, profile.palette.secondary, '#ffffff', a * 0.9)
+        drawFeatheredShockwave(ctx, rx, opts.targetY, 5 * opts.scale, 13 * opts.scale, profile.palette.primary, '#ffffff', a * 0.85, 1.5 * opts.scale)
+        drawWeaponTrailLayer(ctx, m, { radius: 17, angleOffset: 0.3, count: 1 })
+        break
+      }
+
+      // ── 02. Vanguard (swordsman) ──
+      case 'bash':
+        drawTaperedCrescentSlash(ctx, opts.targetX - 3 * opts.scale, opts.targetY, 24 * opts.scale, 6.4 * opts.scale, -1.25, 1.05, profile.palette.tertiary, '#ffffff', a)
+        drawGroundEffectLayer(ctx, m, 'shockwave')
+        drawExplosionLayer(ctx, m, { radius: 24 })
+        break
+      case 'whirl':
         for (let r = 0; r < 3; r++) {
           drawTaperedCrescentSlash(
             ctx,
             opts.targetX,
             opts.targetY,
             (13 + r * 5 + phaseInfo.attackK * 10) * opts.scale,
-            3.5 * opts.scale,
+            3.8 * opts.scale,
             phaseInfo.progress * 8 + (r * Math.PI * 2) / 3,
             phaseInfo.progress * 8 + (r * Math.PI * 2) / 3 + Math.PI * 1.1,
             r % 2 === 0 ? profile.palette.tertiary : profile.palette.primary,
             profile.palette.secondary,
-            opts.alpha * phaseInfo.fadeAlpha,
+            a,
           )
         }
         drawGroundEffectLayer(ctx, m, 'shockwave')
         break
-      case 'mage':
-        // Crystal Burst
-        drawMagicCircleLayer(ctx, m, { radius: 22, sides: 6 })
-        for (let i = 0; i < 5; i++) {
-          const ang = (i * Math.PI * 2) / 5 - Math.PI / 2
-          drawFacetedCrystal(
+      case 'vanguard-pierce':
+        drawPiercingBeamEffect(ctx, m, 3)
+        drawGroundEffectLayer(ctx, m, 'shockwave')
+        break
+
+      // ── 03. Arcanist (mage) ──
+      case 'firebolt':
+        for (const off of [-6, 0, 6]) {
+          drawProjectileLayer(
             ctx,
-            opts.targetX + Math.cos(ang) * (10 + phaseInfo.explosionK * 12) * opts.scale,
-            opts.targetY + Math.sin(ang) * (6 + phaseInfo.explosionK * 6) * opts.scale,
-            3 * opts.scale,
-            6 * opts.scale,
-            ang * 0.4,
-            profile.palette,
-            opts.alpha * phaseInfo.fadeAlpha,
+            { ...m, sourceY: opts.sourceY + off * opts.scale, targetY: opts.targetY + off * 0.5 * opts.scale },
+            Math.min(1, phaseInfo.attackK * 1.5),
           )
         }
+        drawImpactLayer(ctx, m, { radius: 20 })
+        break
+      case 'arcane-ward':
+        drawMagicCircleLayer(ctx, m, { radius: 26, sides: 6, innerSides: 4 })
+        drawHexShieldDome(ctx, opts.targetX, opts.floorY - 14 * opts.scale, 20 * opts.scale, 18 * opts.scale, profile.palette.primary, profile.palette.tertiary, phaseInfo.progress * 5, a * 0.88)
         drawExplosionLayer(ctx, m, { radius: 24 })
         break
-      case 'archer':
-        // Multi Arrow — 3 fanned emerald arrows
-        for (const offset of [-7, 0, 7]) {
+      case 'meteor': {
+        const dropK = Math.min(1, phaseInfo.attackK * 1.45)
+        const mx = opts.targetX - (1 - dropK) * 34 * opts.scale
+        const my = opts.targetY - (1 - dropK) * 52 * opts.scale
+        if (dropK < 0.96) {
+          drawVelocitySpark(ctx, mx - 8 * opts.scale, my - 12 * opts.scale, 0.98, 28 * opts.scale, 4.6 * opts.scale, profile.palette.primary, '#ffffff', a)
+          drawAdditiveGlow(ctx, mx, my, 15 * opts.scale, profile.palette.primary, '#ffffff', a, true)
+        }
+        drawMagicCircleLayer(ctx, m, { radius: 25, sides: 6 })
+        drawExplosionLayer(ctx, m, { radius: 28 })
+        break
+      }
+
+      // ── 04. Windstalker (archer) ──
+      case 'double':
+        for (const offset of [-5, 5]) {
           drawProjectileLayer(
             ctx,
             { ...m, sourceY: opts.sourceY + offset * opts.scale, targetY: opts.targetY + offset * opts.scale },
@@ -2007,98 +2300,282 @@ export function drawClassCombatVfx(
         }
         drawImpactLayer(ctx, m, { radius: 18 })
         break
-      case 'cleric':
-        // Sacred Heal — radiant golden circle + rising feathers/sparks
-        drawMagicCircleLayer(ctx, m, { radius: 22, sides: 8, innerSides: 4 })
-        drawGroundEffectLayer(ctx, m, 'holy_seal')
-        drawGlowingOrb(ctx, opts.targetX, opts.targetY - 6 * opts.scale, 18 * opts.scale, profile.palette.tertiary, '#ffffff', opts.alpha * phaseInfo.fadeAlpha * 0.7)
+      case 'wind-snipe':
+        drawPiercingBeamEffect(ctx, m, 4)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 16 * opts.scale, 3.2 * opts.scale, -0.7, 0.7, profile.palette.secondary, '#ffffff', a * 0.88)
         break
-      case 'merchant':
-        // Golden Explosion
-        drawMagicCircleLayer(ctx, m, { radius: 20, sides: 6 })
+      case 'gale-volley':
+        for (const offset of [-10, -5, 0, 5, 10]) {
+          drawProjectileLayer(
+            ctx,
+            { ...m, sourceY: opts.sourceY + offset * 0.4 * opts.scale, targetY: opts.targetY + offset * opts.scale },
+            Math.min(1, phaseInfo.attackK * 1.5),
+          )
+        }
+        drawExplosionLayer(ctx, m, { radius: 24 })
+        break
+
+      // ── 05. Luminary (cleric) ──
+      case 'grace-heal':
+        drawHealSanctuaryEffect(ctx, m, 8, false)
+        break
+      case 'holy-bolt':
+        drawVolumetricBeam(ctx, opts.targetX, opts.targetY - 46 * opts.scale, opts.floorY, 6 * opts.scale, profile.palette.secondary, '#ffffff', a * 0.85)
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY, 18 * opts.scale, profile.palette.tertiary, '#ffffff', a, 0, true)
+        drawImpactLayer(ctx, m, { radius: 18 })
+        break
+      case 'radiant-cross':
+        drawMagicCircleLayer(ctx, m, { radius: 24, sides: 8, innerSides: 4 })
+        for (const offX of [-10 * opts.scale, 10 * opts.scale]) {
+          drawVolumetricBeam(ctx, opts.targetX + offX, opts.targetY - 46 * opts.scale, opts.floorY, 6 * opts.scale, profile.palette.secondary, '#ffffff', a * 0.8)
+        }
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY - 10 * opts.scale, 22 * opts.scale, profile.palette.tertiary, '#ffffff', a, 0, true)
+        drawExplosionLayer(ctx, m, { radius: 25 })
+        break
+
+      // ── 06. Goldweaver (merchant) ──
+      case 'gold-strike':
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 21 * opts.scale, 5 * opts.scale, -1.05, 0.95, profile.palette.primary, '#ffffff', a)
+        for (let c = 0; c < 5; c++) {
+          const ang = phaseInfo.progress * 7 + (c * Math.PI * 2) / 5
+          drawGoldCoin(ctx, opts.targetX + Math.cos(ang) * 14 * opts.scale, opts.targetY + Math.sin(ang) * 8 * opts.scale, 3.8 * opts.scale, ang * 2, profile.palette.primary, profile.palette.secondary, a)
+        }
+        drawImpactLayer(ctx, m, { radius: 18 })
+        break
+      case 'cart-strike': {
+        const dashK = Math.min(1, phaseInfo.attackK * 1.45)
+        const cx = opts.sourceX + (opts.targetX - opts.sourceX) * dashK
+        drawVelocitySpark(ctx, cx, opts.targetY, 0, 34 * opts.scale, 4.4 * opts.scale, profile.palette.primary, '#ffffff', a * 0.92)
+        drawFeatheredShockwave(ctx, cx, opts.floorY, 10 * opts.scale, 4 * opts.scale, profile.palette.tertiary, '#ffffff', a * 0.85, 1.8 * opts.scale)
         drawExplosionLayer(ctx, m, { radius: 26 })
         break
-      case 'thief': {
-        // Phantom Dash — purple dash streak + 2 shadow afterimages
+      }
+      case 'golden-barrier': {
+        drawMagicCircleLayer(ctx, m, { radius: 22, sides: 6 })
+        for (let c = 0; c < 6; c++) {
+          const ang = phaseInfo.progress * 5.2 + (c * Math.PI * 2) / 6
+          const cx = opts.targetX + Math.cos(ang) * 19 * opts.scale
+          const cy = opts.targetY + Math.sin(ang) * 9 * opts.scale
+          drawGoldCoin(ctx, cx, cy, 4.2 * opts.scale, ang * 2, profile.palette.primary, profile.palette.secondary, a)
+        }
+        drawFeatheredShockwave(ctx, opts.targetX, opts.targetY, 20 * opts.scale, 16 * opts.scale, profile.palette.primary, '#ffffff', a * 0.72, 1.8 * opts.scale)
+        break
+      }
+
+      // ── 07. Nightveil (thief) ──
+      case 'dblatk':
+        drawShadowCloneSilhouette(ctx, opts.targetX - 10 * opts.scale, opts.targetY, 0.8 * opts.scale, 1, profile.palette.primary, profile.palette.dark, a * 0.65)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 18 * opts.scale, 4.2 * opts.scale, -0.9, 0.85, profile.palette.primary, '#ffffff', a)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 18 * opts.scale, 4.2 * opts.scale, Math.PI - 0.85, Math.PI + 0.9, profile.palette.secondary, profile.palette.tertiary, a)
+        drawImpactLayer(ctx, m, { radius: 19 })
+        break
+      case 'backstab': {
         const dashK = Math.min(1, phaseInfo.attackK * 1.4)
         for (const frac of [0.28, 0.62]) {
           const ax = opts.sourceX + (opts.targetX - opts.sourceX) * frac
           const ay = opts.sourceY + (opts.targetY - opts.sourceY) * frac
-          drawShadowCloneSilhouette(ctx, ax, ay, 0.78 * opts.scale, 1, profile.palette.primary, profile.palette.dark, opts.alpha * phaseInfo.fadeAlpha * 0.65)
+          drawShadowCloneSilhouette(ctx, ax, ay, 0.78 * opts.scale, 1, profile.palette.primary, profile.palette.dark, a * 0.65)
         }
         drawWeaponTrailLayer(ctx, m, { x: opts.sourceX + (opts.targetX - opts.sourceX) * dashK, radius: 18, count: 2 })
         break
       }
-      case 'kensei':
-        // Cross Blade — vivid X-shaped red/white slash
-        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 20 * opts.scale, 4 * opts.scale, -0.8, 0.8, profile.palette.primary, '#ffffff', opts.alpha * phaseInfo.fadeAlpha)
-        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 20 * opts.scale, 4 * opts.scale, Math.PI - 0.8, Math.PI + 0.8, profile.palette.secondary, profile.palette.tertiary, opts.alpha * phaseInfo.fadeAlpha)
+      case 'shadow-mark':
+        drawMagicCircleLayer(ctx, m, { radius: 24, sides: 5, innerSides: 3 })
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY - 8 * opts.scale, 17 * opts.scale, profile.palette.primary, profile.palette.tertiary, a, phaseInfo.progress * 3, true)
+        drawExplosionLayer(ctx, m, { radius: 23 })
+        break
+
+      // ── 08. Shinkage (kensei) ──
+      case 'kensei-flash':
+        for (let s = 0; s < 3; s++) {
+          const ang = -0.35 + s * 0.35
+          drawVelocitySpark(ctx, opts.targetX, opts.targetY + (s - 1) * 5 * opts.scale, ang, 40 * opts.scale, 2.4 * opts.scale, s % 2 === 0 ? profile.palette.primary : profile.palette.tertiary, '#ffffff', a)
+        }
+        drawImpactLayer(ctx, m, { radius: 20 })
+        break
+      case 'iaijutsu':
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 21 * opts.scale, 4.6 * opts.scale, -0.8, 0.8, profile.palette.primary, '#ffffff', a)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY, 21 * opts.scale, 4.6 * opts.scale, Math.PI - 0.8, Math.PI + 0.8, profile.palette.secondary, profile.palette.tertiary, a)
+        for (let p = 0; p < 5; p++) {
+          const ang = phaseInfo.progress * 5 + (p * Math.PI * 2) / 5
+          drawSakuraPetal(ctx, opts.targetX + Math.cos(ang) * 16 * opts.scale, opts.targetY + Math.sin(ang) * 9 * opts.scale, 3.6 * opts.scale, ang, profile.palette.tertiary, '#ffffff', a)
+        }
         drawImpactLayer(ctx, m, { radius: 18 })
         break
-      case 'iron_fist': {
-        // Meteor Fist — giant blazing fiery projectile gauntlet
+      case 'spirit-thrust':
+        drawVelocitySpark(ctx, (opts.sourceX + opts.targetX + 14 * opts.scale) * 0.5, opts.targetY, 0, Math.abs(opts.targetX - opts.sourceX) + 28 * opts.scale, 3.4 * opts.scale, profile.palette.primary, '#ffffff', a)
+        for (let p = 0; p < 6; p++) {
+          const fx = opts.sourceX + ((opts.targetX - opts.sourceX) * p) / 5
+          drawSakuraPetal(ctx, fx, opts.targetY + ((p % 2) * 2 - 1) * 6 * opts.scale, 3.4 * opts.scale, phaseInfo.progress * 6 + p, profile.palette.tertiary, '#ffffff', a)
+        }
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY, 15 * opts.scale, profile.palette.primary, '#ffffff', a, 0.4, true)
+        break
+
+      // ── 09. Titanfist (iron_fist) ──
+      case 'flash-smash': {
         const fK = Math.min(1, phaseInfo.attackK * 1.45)
         const fx = opts.sourceX + (opts.targetX - opts.sourceX) * fK
         const fy = opts.sourceY + (opts.targetY - opts.sourceY) * fK
-        drawGlowingOrb(ctx, fx, fy, 13 * opts.scale, profile.palette.primary, profile.palette.tertiary, opts.alpha * phaseInfo.fadeAlpha)
-        drawExplosionLayer(ctx, m, { radius: 26 })
+        drawVelocitySpark(ctx, fx - 8 * opts.scale, fy, 0, 24 * opts.scale, 4.4 * opts.scale, profile.palette.primary, '#ffffff', a * 0.85)
+        drawAdditiveGlow(ctx, fx, fy, 16 * opts.scale, profile.palette.primary, '#ffffff', a, true)
+        drawExplosionLayer(ctx, m, { radius: 27 })
         drawGroundEffectLayer(ctx, m, 'shockwave')
         break
       }
-      case 'wicked_necromancer':
-        // Soul Prison
-        drawGroundEffectLayer(ctx, m, 'cursed_prison')
-        drawImpactLayer(ctx, m, { radius: 19 })
+      case 'iron-will':
+        drawAdditiveGlow(ctx, opts.targetX, opts.floorY - 14 * opts.scale, 24 * opts.scale, profile.palette.primary, profile.palette.tertiary, a * 0.78, true)
+        drawGroundEffectLayer(ctx, m, 'fissure')
+        for (let r = 0; r < 3; r++) {
+          const jetX = opts.targetX + (r - 1) * 9 * opts.scale
+          drawVelocitySpark(ctx, jetX, opts.floorY - 18 * opts.scale, -Math.PI * 0.5, 24 * opts.scale, 2.8 * opts.scale, r === 1 ? profile.palette.tertiary : profile.palette.primary, '#ffffff', a * 0.92)
+        }
         break
-      case 'the_king':
-        // King's Authority — golden royal shockwave ring
-        drawMagicCircleLayer(ctx, m, { radius: 24, sides: 8 })
+      case 'titan-combo':
+        for (let c = 0; c < 3; c++) {
+          const ox = opts.targetX + (c - 1) * 8 * opts.scale
+          const oy = opts.targetY + (c % 2 === 0 ? -4 : 4) * opts.scale
+          drawOpticalFlare(ctx, ox, oy, 13 * opts.scale, c === 1 ? profile.palette.tertiary : profile.palette.primary, '#ffffff', a * 0.9, c * 0.6, true)
+        }
+        drawGroundEffectLayer(ctx, m, 'fissure')
         drawExplosionLayer(ctx, m, { radius: 26 })
         break
-      case 'sinister':
-        // Abyss Burst — blood-black demon spikes & explosion
+
+      // ── 10. Grimcaller (wicked_necromancer) ──
+      case 'black-cat-hex':
+        drawProjectileLayer(ctx, m, Math.min(1, phaseInfo.attackK * 1.45))
+        drawMagicCircleLayer(ctx, m, { radius: 22, sides: 5 })
+        drawImpactLayer(ctx, m, { radius: 20 })
+        break
+      case 'lower-resist':
+        drawGroundEffectLayer(ctx, m, 'cursed_prison')
+        drawImpactLayer(ctx, m, { radius: 21 })
+        break
+      case 'soul-shroud':
+        drawMagicCircleLayer(ctx, m, { radius: 23, sides: 5, innerSides: 3 })
+        for (let w = 0; w < 5; w++) {
+          const ang = phaseInfo.progress * 5.8 + (w * Math.PI * 2) / 5
+          const wx = opts.targetX + Math.cos(ang) * 18 * opts.scale
+          const wy = opts.targetY + Math.sin(ang) * 8 * opts.scale - Math.sin(phaseInfo.progress * Math.PI) * 5 * opts.scale
+          drawAdditiveGlow(ctx, wx, wy, 7.5 * opts.scale, profile.palette.primary, profile.palette.tertiary, a * 0.9, true)
+          drawOpticalFlare(ctx, wx, wy, 4.5 * opts.scale, profile.palette.secondary, '#ffffff', a * 0.85, ang, true)
+        }
+        break
+
+      // ── 11. High Sovereign (the_king) ──
+      case 'dividend-yield':
+        drawModernMagicSeal(ctx, opts.targetX, opts.targetY - 26 * opts.scale, 15 * opts.scale, 5 * opts.scale, profile.palette.primary, '#ffffff', 8, 4, phaseInfo.progress * 2.5, a)
+        drawVolumetricBeam(ctx, opts.targetX, opts.floorY - 46 * opts.scale, opts.floorY, 9 * opts.scale, profile.palette.primary, '#ffffff', a * 0.58)
+        for (let c = 0; c < 4; c++) {
+          const ang = phaseInfo.progress * 4.5 + (c * Math.PI) / 2
+          drawGoldCoin(ctx, opts.targetX + Math.cos(ang) * 14 * opts.scale, opts.floorY - ((phaseInfo.progress * 38 + c * 8) % 34) * opts.scale, 3.6 * opts.scale, ang * 2, profile.palette.primary, '#ffffff', a)
+        }
+        break
+      case 'candle-storm':
+        drawMagicCircleLayer(ctx, m, { radius: 26, sides: 8, innerSides: 4 })
+        for (const offX of [-12 * opts.scale, 0, 12 * opts.scale]) {
+          drawVolumetricBeam(ctx, opts.targetX + offX, opts.targetY - 46 * opts.scale, opts.floorY, 4.5 * opts.scale, offX === 0 ? profile.palette.primary : profile.palette.tertiary, '#ffffff', a * 0.85)
+        }
+        drawExplosionLayer(ctx, m, { radius: 27 })
+        break
+      case 'stop-loss':
+        drawPiercingBeamEffect(ctx, m, 3)
+        for (let d = 0; d < 3; d++) {
+          drawFacetedCrystal(ctx, opts.targetX + (d - 1) * 10 * opts.scale, opts.targetY + (d % 2 === 0 ? -5 : 5) * opts.scale, 2.8 * opts.scale, 5.8 * opts.scale, d * 0.6, profile.palette, a * 0.9)
+        }
+        break
+
+      // ── 12. Dreadfang (sinister) ──
+      case 'sinister-cross':
+        for (const off of [-4, 0, 4]) {
+          drawVelocitySpark(ctx, opts.targetX, opts.targetY + off * opts.scale, -0.65, 34 * opts.scale, 2.6 * opts.scale, profile.palette.primary, '#ffffff', a)
+          drawVelocitySpark(ctx, opts.targetX, opts.targetY + off * opts.scale, 0.65, 34 * opts.scale, 2.6 * opts.scale, profile.palette.secondary, profile.palette.tertiary, a)
+        }
         drawMagicCircleLayer(ctx, m, { radius: 20, sides: 5 })
+        drawImpactLayer(ctx, m, { radius: 20 })
+        break
+      case 'reaper-ambush':
+        drawMagicCircleLayer(ctx, m, { radius: 23, sides: 5 })
+        drawVolumetricBeam(ctx, opts.targetX, opts.targetY - 44 * opts.scale, opts.floorY, 8 * opts.scale, profile.palette.primary, profile.palette.tertiary, a * 0.72)
+        drawExplosionLayer(ctx, m, { radius: 26 })
+        break
+      case 'demon-spike':
+        drawMagicCircleLayer(ctx, m, { radius: 24, sides: 5 })
+        for (let i = 0; i < 6; i++) {
+          const ang = (i * Math.PI) / 3 + 0.3
+          const sx = opts.targetX + Math.cos(ang) * (10 + phaseInfo.explosionK * 14) * opts.scale
+          const sy = opts.floorY + Math.sin(ang) * (4 + phaseInfo.explosionK * 5) * opts.scale - 6 * opts.scale
+          drawFacetedCrystal(ctx, sx, sy, 2.8 * opts.scale, 7.2 * opts.scale, Math.cos(ang) * 0.25, profile.palette, a)
+        }
+        drawImpactLayer(ctx, m, { radius: 22 })
+        break
+
+      // ── 13. Aegis Knight (templar) ──
+      case 'holy-strike':
+        drawWeaponTrailLayer(ctx, m, { radius: 21, count: 2 })
+        drawVolumetricBeam(ctx, opts.targetX, opts.targetY - 36 * opts.scale, opts.floorY, 6.5 * opts.scale, profile.palette.tertiary, '#ffffff', a * 0.7)
+        drawImpactLayer(ctx, m, { radius: 21 })
+        break
+      case 'aegis-sanctuary':
+        drawMagicCircleLayer(ctx, m, { radius: 25, sides: 6, innerSides: 6 })
+        drawHexShieldDome(ctx, opts.targetX, opts.floorY - 12 * opts.scale, 22 * opts.scale, 20 * opts.scale, profile.palette.tertiary, '#ffffff', phaseInfo.progress * 4, a * 0.9)
+        break
+      case 'templar-bastion':
+        drawHexShieldDome(ctx, opts.targetX, opts.floorY - 13 * opts.scale, 24 * opts.scale, 22 * opts.scale, profile.palette.tertiary, '#ffffff', phaseInfo.progress * 5, a * 0.94)
+        drawMagicCircleLayer(ctx, m, { radius: 26, sides: 6, innerSides: 6 })
+        drawFeatheredShockwave(ctx, opts.targetX, opts.floorY, (12 + phaseInfo.explosionK * 18) * opts.scale, (4 + phaseInfo.explosionK * 6) * opts.scale, profile.palette.tertiary, '#ffffff', a * 0.88, 2 * opts.scale)
+        break
+
+      // ── 14. Pawchemist (nekobaku) ──
+      case 'fizz-flask': {
+        const fl = Math.min(1, phaseInfo.attackK * 1.45)
+        if (fl < 0.92) drawProjectileLayer(ctx, m, fl)
+        else drawExplosionLayer(ctx, m, { radius: 26 })
+        break
+      }
+      case 'tar-flask': {
+        const fl = Math.min(1, phaseInfo.attackK * 1.45)
+        if (fl < 0.9) drawProjectileLayer(ctx, m, fl)
+        drawGroundEffectLayer(ctx, m, 'toxic_pool')
+        drawExplosionLayer(ctx, m, { radius: 25 })
+        break
+      }
+      case 'catnip-tonic':
+        drawAdditiveGlow(ctx, opts.targetX, opts.targetY, 20 * opts.scale, profile.palette.primary, profile.palette.secondary, a * 0.65, true)
+        drawFeatheredShockwave(ctx, opts.targetX, opts.targetY, 17 * opts.scale, 15 * opts.scale, profile.palette.primary, profile.palette.secondary, a * 0.85, 1.8 * opts.scale)
+        for (let b = 0; b < 8; b++) {
+          const ang = phaseInfo.progress * 4.5 + (b * Math.PI) / 4
+          const bx = opts.targetX + Math.cos(ang) * (10 + (b % 2) * 5) * opts.scale
+          const by = opts.floorY - ((phaseInfo.progress * 42 + b * 6) % 36) * opts.scale
+          drawAdditiveGlow(ctx, bx, by, (4.2 + (b % 3) * 1.2) * opts.scale, b % 2 === 0 ? profile.palette.primary : profile.palette.secondary, '#ffffff', a * 0.92, true)
+        }
+        break
+
+      // ── 15. Venomblade (mamushi) ──
+      case 'viper-fang':
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY - 5 * opts.scale, 16 * opts.scale, 4 * opts.scale, 0.15, Math.PI - 0.15, profile.palette.primary, '#ffffff', a, 1, 0.72)
+        drawTaperedCrescentSlash(ctx, opts.targetX, opts.targetY + 5 * opts.scale, 16 * opts.scale, 4 * opts.scale, -Math.PI + 0.15, -0.15, profile.palette.secondary, profile.palette.tertiary, a, 1, 0.72)
+        drawOpticalFlare(ctx, opts.targetX, opts.targetY, 12 * opts.scale, profile.palette.primary, '#ffffff', a, 0.4, true)
+        drawExplosionLayer(ctx, m, { radius: 23 })
+        break
+      case 'bouncing-shuriken':
+        for (let i = 0; i < 3; i++) {
+          const fl = Math.max(0, Math.min(1, phaseInfo.attackK * 1.5 - i * 0.14))
+          const sx = opts.sourceX + (opts.targetX - opts.sourceX) * fl
+          const sy = opts.sourceY + (i - 1) * 7 * opts.scale + (opts.targetY - opts.sourceY) * fl
+          drawOpticalFlare(ctx, sx, sy, 6.5 * opts.scale, i % 2 === 0 ? profile.palette.primary : profile.palette.tertiary, '#ffffff', a, phaseInfo.progress * 14 + i, true)
+        }
+        drawImpactLayer(ctx, m, { radius: 19 })
+        break
+      case 'venom-overload':
+        drawGroundEffectLayer(ctx, m, 'toxic_pool')
+        drawExplosionLayer(ctx, m, { radius: 26 })
+        break
+
+      // Default per-class special fallback
+      default:
+        drawWeaponTrailLayer(ctx, m, { radius: 20, count: 2 })
         drawExplosionLayer(ctx, m, { radius: 24 })
         break
-      case 'templar':
-        // Sacred Barrier — geometric hexagonal golden-white dome
-        drawMagicCircleLayer(ctx, m, { radius: 22, sides: 6 })
-        ctx.save()
-        ctx.globalAlpha = opts.alpha * phaseInfo.fadeAlpha * 0.72
-        ctx.strokeStyle = profile.palette.tertiary
-        ctx.lineWidth = 2 * opts.scale
-        ctx.beginPath()
-        ctx.arc(opts.targetX, opts.floorY - 6 * opts.scale, 18 * opts.scale, Math.PI, Math.PI * 2)
-        ctx.stroke()
-        ctx.restore()
-        break
-      case 'nekobaku': {
-        // Alchemy Bomb
-        const fl = Math.min(1, phaseInfo.attackK * 1.45)
-        if (fl < 0.92) {
-          drawProjectileLayer(ctx, m, fl)
-        } else {
-          drawExplosionLayer(ctx, m, { radius: 25 })
-        }
-        break
-      }
-      case 'mamushi': {
-        // Serpent Fang — twin curved emerald-purple jaws closing on target
-        const pinch = Math.max(0, 1 - phaseInfo.impactK * 1.4)
-        ctx.save()
-        ctx.globalAlpha = opts.alpha * phaseInfo.fadeAlpha
-        ctx.strokeStyle = profile.palette.primary
-        ctx.lineWidth = 2.8 * opts.scale
-        for (const side of [-1, 1] as const) {
-          ctx.beginPath()
-          ctx.moveTo(opts.targetX - 11 * opts.scale, opts.targetY + side * (7 + pinch * 9) * opts.scale)
-          ctx.quadraticCurveTo(opts.targetX, opts.targetY + side * 2 * opts.scale, opts.targetX + 12 * opts.scale, opts.targetY + side * (5 + pinch * 6) * opts.scale)
-          ctx.stroke()
-        }
-        ctx.restore()
-        drawExplosionLayer(ctx, m, { radius: 22 })
-        break
-      }
     }
     drawDeterministicClassParticles(ctx, m, { count: 9, radius: 24 })
   } else {
@@ -2106,4 +2583,8 @@ export function drawClassCombatVfx(
   }
 
   ctx.restore()
+}
+
+function scaleIf(s: number): number {
+  return Number.isFinite(s) && s > 0 ? s : 1
 }

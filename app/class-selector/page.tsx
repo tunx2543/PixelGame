@@ -2,12 +2,14 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { ArrowDownToLine, ArrowLeft, RotateCw, Sparkles } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, Play, RotateCw, Sparkles } from 'lucide-react'
 import { CharacterStatus } from '@/components/game/character-status'
+import { SkillVfxPreview } from '@/components/game/skill-vfx-preview'
 import { SpriteModelCanvas, type PreviewAction } from '@/components/game/sprite-model-canvas'
 import { calculateClassBaseStats } from '@/components/game/character-class-selector'
 import { JOBS } from '@/lib/game/data'
 import { MODEL_DIRS, type ModelDir } from '@/lib/game/models-2d'
+import { getBasicAttackVfxSpec, getSkillVfxSpec } from '@/lib/game/vfx-specs'
 
 const PIXEL_QUEST_CLASSES = [
   { id: 'novice', name: 'Wayfarer', image: 'wayfarer', thai: 'ผู้ฝึกหัด', color: '#fb7185', role: 'นักผจญภัยมือใหม่' },
@@ -35,13 +37,30 @@ export default function ClassSelectorPage() {
   const [action, setAction] = useState<PreviewAction>('auto')
   const [direction, setDirection] = useState<ModelDir>('down')
   const [artStyle, setArtStyle] = useState<'pixel' | 'concept'>('pixel')
-  const [spotlightView, setSpotlightView] = useState<'art' | 'animation'>('art')
+  const [spotlightView, setSpotlightView] = useState<'art' | 'animation' | 'vfx'>('art')
+  const [selectedSkillId, setSelectedSkillId] = useState<string>('basic')
+  const [vfxNonce, setVfxNonce] = useState(0)
   const role = useMemo(
     () => PIXEL_QUEST_CLASSES.find((item) => item.id === selectedClass) ?? PIXEL_QUEST_CLASSES[0],
     [selectedClass],
   )
   const stats = calculateClassBaseStats(selectedClass, level)
   const job = JOBS[selectedClass]
+  const jobSkills = useMemo(() => job?.skills ?? [], [job])
+  const activeSkill = useMemo(() => {
+    if (selectedSkillId === 'basic') return null
+    return jobSkills.find((skill) => skill.id === selectedSkillId) ?? jobSkills[0] ?? null
+  }, [jobSkills, selectedSkillId])
+  const activeVfxSpec = useMemo(() => {
+    if (!activeSkill) return getBasicAttackVfxSpec(selectedClass)
+    return getSkillVfxSpec(activeSkill.id, role.color, activeSkill.kind, job?.weaponTypes[0])
+  }, [activeSkill, job, role.color, selectedClass])
+
+  const handleSelectClass = (classId: string) => {
+    setSelectedClass(classId)
+    setSelectedSkillId('basic')
+    setVfxNonce((v) => v + 1)
+  }
 
   return (
     <main className="min-h-dvh overflow-x-hidden bg-[#100d18] text-[#f7f2ff]">
@@ -51,7 +70,7 @@ export default function ClassSelectorPage() {
           <div>
             <p className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.28em] text-violet-300"><Sparkles className="size-3.5" aria-hidden /> Pixel Quest · Hero Codex</p>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">เลือกเส้นทาง<span className="text-amber-300">แห่งตำนาน</span></h1>
-            <p className="mt-1 text-xs text-violet-100/55 sm:text-sm">15 อาชีพ · ภาพ Pixel art และโมเดล 2D เคลื่อนไหวจากโลก Pixel Quest</p>
+            <p className="mt-1 text-xs text-violet-100/55 sm:text-sm">15 อาชีพ · ภาพ Pixel art, โมเดล 2D เคลื่อนไหว และเอฟเฟคสกิล 2D ทันสมัย</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/sprite-sheets" className="inline-flex items-center gap-2 rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100 transition hover:border-amber-300/50 hover:bg-amber-300/15">
@@ -81,7 +100,7 @@ export default function ClassSelectorPage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSelectedClass(item.id)}
+                onClick={() => handleSelectClass(item.id)}
                 aria-pressed={selected}
                 className={`group relative isolate min-w-0 overflow-hidden rounded-xl border text-left transition duration-200 hover:-translate-y-1 hover:shadow-[0_12px_34px_rgba(0,0,0,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${selected ? 'border-amber-300/90 shadow-[0_0_24px_rgba(251,191,36,0.2)]' : 'border-white/10 hover:border-white/30'}`}
               >
@@ -115,7 +134,7 @@ export default function ClassSelectorPage() {
                 <button type="button" aria-label="เพิ่มเลเวล 5" className="rounded px-2 py-1 text-white/70 hover:bg-white/10" onClick={() => setLevel((v) => Math.min(99, v + 5))}>+5</button>
               </div>
             </div>
-            <div className="grid gap-4 p-4 sm:grid-cols-[minmax(180px,0.8fr)_minmax(0,1fr)] sm:p-5">
+            <div className="grid gap-4 p-4 sm:grid-cols-[minmax(220px,0.85fr)_minmax(0,1fr)] sm:p-5">
               <div className="relative flex min-h-[280px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_60%,rgba(131,84,177,0.18),transparent_68%),linear-gradient(145deg,#211a2b,#13111a)]">
                 <div className="absolute inset-x-8 bottom-8 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
                 {spotlightView === 'art' ? (
@@ -124,11 +143,25 @@ export default function ClassSelectorPage() {
                     alt={`ภาพ Pixel art เต็มตัวของ ${role.name}`}
                     className="pixelated relative z-10 h-[260px] max-w-full object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.35)]"
                   />
-                ) : (
+                ) : spotlightView === 'animation' ? (
                   <SpriteModelCanvas mode="job" id={selectedClass} action={action} dir={direction} size={220} label={`${role.name} ${DIRECTIONS[direction]} sprite`} />
+                ) : (
+                  <div className="relative z-10 flex w-full flex-col items-center gap-2 px-3 py-4">
+                    <SkillVfxPreview
+                      jobId={selectedClass}
+                      skillId={activeSkill ? activeSkill.id : null}
+                      rebirthCount={1}
+                      playNonce={vfxNonce}
+                      width={340}
+                      height={196}
+                      className="w-full max-w-[340px] rounded-lg border border-white/10 bg-[#090710]/90"
+                      label={`ตัวอย่างเอฟเฟค ${role.name} - ${activeSkill ? activeSkill.name : 'Basic Attack'}`}
+                    />
+                    <p className="text-center text-[11px] font-medium text-white/70">{activeVfxSpec.effectLabel}</p>
+                  </div>
                 )}
                 <span className="absolute bottom-2 left-3 font-mono text-[9px] uppercase tracking-widest text-white/35">
-                  {spotlightView === 'art' ? 'Pixel art character' : 'Animated pixel model'}
+                  {spotlightView === 'art' ? 'Pixel art character' : spotlightView === 'animation' ? 'Animated pixel model' : 'Modern 2D combat VFX'}
                 </span>
               </div>
               <div className="flex flex-col justify-center">
@@ -137,11 +170,47 @@ export default function ClassSelectorPage() {
                 <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="รูปแบบภาพตัวละครที่เลือก">
                   <button type="button" onClick={() => setSpotlightView('art')} aria-pressed={spotlightView === 'art'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'art' ? 'border-amber-300/50 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Pixel art</button>
                   <button type="button" onClick={() => setSpotlightView('animation')} aria-pressed={spotlightView === 'animation'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'animation' ? 'border-violet-300/50 bg-violet-400/20 text-violet-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Animation</button>
+                  <button type="button" onClick={() => { setSpotlightView('vfx'); setVfxNonce((v) => v + 1) }} aria-pressed={spotlightView === 'vfx'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'vfx' ? 'border-cyan-300/50 bg-cyan-400/20 text-cyan-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Skill VFX 2D</button>
                 </div>
                 {spotlightView === 'animation' && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {(['auto', 'idle', 'walk', 'attack'] as PreviewAction[]).map((value) => <button key={value} type="button" onClick={() => setAction(value)} aria-pressed={action === value} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${action === value ? 'border-violet-300/50 bg-violet-400/20 text-violet-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>{value === 'auto' ? 'วนแอนิเมชัน' : value.toUpperCase()}</button>)}
                     <button type="button" aria-label={`เปลี่ยนทิศทาง ปัจจุบัน ${DIRECTIONS[direction]}`} onClick={() => setDirection(MODEL_DIRS[(MODEL_DIRS.indexOf(direction) + 1) % MODEL_DIRS.length])} className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] font-bold text-white/65 hover:text-white"><RotateCw className="size-3" aria-hidden />{DIRECTIONS[direction]}</button>
+                  </div>
+                )}
+                {spotlightView === 'vfx' && (
+                  <div className="mt-2 space-y-2">
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="เลือกสกิลแสดงเอฟเฟค">
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedSkillId('basic'); setVfxNonce((v) => v + 1) }}
+                        aria-pressed={selectedSkillId === 'basic'}
+                        className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${selectedSkillId === 'basic' ? 'border-cyan-300/50 bg-cyan-400/20 text-cyan-100' : 'border-white/10 bg-white/5 text-white/60 hover:text-white'}`}
+                      >
+                        ตีธรรมดา
+                      </button>
+                      {jobSkills.map((skill) => {
+                        const active = activeSkill?.id === skill.id
+                        return (
+                          <button
+                            key={skill.id}
+                            type="button"
+                            onClick={() => { setSelectedSkillId(skill.id); setVfxNonce((v) => v + 1) }}
+                            aria-pressed={active}
+                            className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${active ? 'border-cyan-300/50 bg-cyan-400/20 text-cyan-100' : 'border-white/10 bg-white/5 text-white/60 hover:text-white'}`}
+                          >
+                            {skill.name}
+                          </button>
+                        )
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => setVfxNonce((v) => v + 1)}
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-300/35 bg-amber-400/15 px-2.5 py-1.5 text-[10px] font-bold text-amber-100 hover:bg-amber-400/25"
+                      >
+                        <Play className="size-3" aria-hidden /> เล่นซ้ำ
+                      </button>
+                    </div>
                   </div>
                 )}
                 <div className="mt-4 grid grid-cols-2 gap-2">

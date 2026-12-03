@@ -28,6 +28,15 @@ import { sanitizePremiumState } from '@/lib/game/premium/wallet'
 import { getActivePetBonuses } from '@/lib/game/systems'
 import { getCombatVfxDurationMs } from '@/lib/game/combat-vfx-system'
 import { drawRebirthAura, drawStageSkillEffect } from '@/lib/game/vfx-canvas'
+import {
+  drawAdditiveGlow,
+  drawFeatheredShockwave,
+  drawOpticalFlare,
+  drawTaperedCrescentSlash,
+  drawVelocitySpark,
+  mixWithWhite,
+  rgba,
+} from '@/lib/game/vfx-textures'
 
 export type StagePopup = FloatingDamagePopup
 
@@ -92,39 +101,32 @@ function drawSlashEffect(
   progress: number,
   color: string,
 ) {
+  const alpha = Math.max(0, 1 - progress)
+  if (alpha <= 0.01) return
   ctx.save()
-  ctx.globalAlpha = Math.max(0, 1 - progress)
-  ctx.strokeStyle = color
-  ctx.fillStyle = color
   if (weaponType === 'staff') {
-    ctx.lineWidth = 2.5
-    ctx.beginPath()
-    ctx.arc(x, y, 12 + progress * 24, 0, Math.PI * 2)
-    ctx.stroke()
+    const r = 14 + progress * 26
+    drawFeatheredShockwave(ctx, x, y, r, r * 0.72, color, '#ffffff', alpha * 0.85, 2.2)
+    drawAdditiveGlow(ctx, x, y, 18 * alpha + 6, color, '#ffffff', alpha * 0.55)
     for (let i = 0; i < 6; i++) {
-      const a = progress * 3 + (i * Math.PI) / 3
-      const r = 10 + progress * 22
-      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 3, 3)
+      const a = progress * 3.2 + (i * Math.PI) / 3
+      const sx = x + Math.cos(a) * r
+      const sy = y + Math.sin(a) * r * 0.72
+      drawVelocitySpark(ctx, sx, sy, a + Math.PI * 0.5, 9, 1.4, color, '#ffffff', alpha * 0.85)
     }
   } else if (weaponType === 'bow') {
-    ctx.lineWidth = 2.5
-    const startX = x - 75 + progress * 75
-    ctx.beginPath()
-    ctx.moveTo(startX - 18, y)
-    ctx.lineTo(startX + 4, y)
-    ctx.stroke()
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(Math.round(startX + 2), Math.round(y - 1), 4, 3)
+    const startX = x - 78 + progress * 78
+    drawVelocitySpark(ctx, startX, y, 0, 28, 2.4, color, '#ffffff', alpha)
+    drawOpticalFlare(ctx, startX + 4, y, 7 * (1 - progress * 0.4), color, '#ffffff', alpha * 0.9, progress * 1.4)
   } else {
-    ctx.lineWidth = 3.5
-    ctx.beginPath()
-    ctx.arc(x - 10, y, 22 + progress * 8, -0.95 + progress * 0.4, 0.95 + progress * 0.4)
-    ctx.stroke()
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.arc(x - 10, y, 18 + progress * 8, -0.8 + progress * 0.4, 0.8 + progress * 0.4)
-    ctx.stroke()
+    const r = 24 + progress * 9
+    const startA = -1.05 + progress * 0.45
+    const endA = 1.05 + progress * 0.45
+    drawTaperedCrescentSlash(ctx, x - 10, y, r, 8, startA, endA, color, mixWithWhite(color, 0.7), alpha, 1, 0.88)
+
+    const tipX = x - 10 + Math.cos(endA - 0.14) * r
+    const tipY = y + Math.sin(endA - 0.14) * r * 0.88
+    drawOpticalFlare(ctx, tipX, tipY, 7 * alpha + 2, color, '#ffffff', alpha * 0.9, progress * 2)
   }
   ctx.restore()
 }
@@ -295,15 +297,13 @@ export function EncounterStageCanvas({
             ctx.fillRect(0, row, w, 3)
           }
 
-          // Ambient biome motes
-          ctx.fillStyle = pal.particle
+          // Ambient biome motes (soft additive bokeh wisps)
           for (let i = 0; i < 10; i++) {
             const mx = ((i * 53 + t * (12 + (i % 3) * 4)) % (w + 16)) - 8
             const my = 22 + ((i * 31) % (groundY - 20)) + Math.sin(t * 2 + i) * 6
-            ctx.globalAlpha = 0.28 + Math.sin(t * 3 + i) * 0.2
-            ctx.fillRect(Math.round(mx), Math.round(my), 2, 2)
+            const moteAlpha = 0.24 + Math.sin(t * 3 + i) * 0.16
+            drawAdditiveGlow(ctx, mx, my, 4.5 + (i % 3) * 1.6, pal.particle, '#ffffff', moteAlpha)
           }
-          ctx.globalAlpha = 1
 
           const floorY = Math.round(h * 0.78)
           const heroX = Math.round(w * 0.25)
@@ -487,14 +487,15 @@ export function EncounterStageCanvas({
             }
 
             if (petAtk > 0 && petBoltAge >= 0 && petBoltAge < 1 && mon) {
-              const bx = petX + (enemyX - petX) * petBoltAge
-              const by = petY + (floorY - 36 - petY) * petBoltAge
-              ctx.save()
-              ctx.fillStyle = activePet.def.colors.accent
-              ctx.fillRect(Math.round(bx - 5), Math.round(by - 5), 10, 10)
-              ctx.fillStyle = '#ffffff'
-              ctx.fillRect(Math.round(bx - 2), Math.round(by - 2), 4, 4)
-              ctx.restore()
+              const targetX = enemyX
+              const targetY = floorY - 36
+              const bx = petX + (targetX - petX) * petBoltAge
+              const by = petY + (targetY - petY) * petBoltAge - Math.sin(petBoltAge * Math.PI) * 10
+              const angle = Math.atan2(targetY - petY, targetX - petX)
+              const boltColor = activePet.def.colors.accent
+              drawVelocitySpark(ctx, bx, by, angle, 28, 3.2, boltColor, '#ffffff', 0.92)
+              drawAdditiveGlow(ctx, bx, by, 14, boltColor, '#ffffff', 0.85)
+              drawOpticalFlare(ctx, bx, by, 9, boltColor, '#ffffff', 0.95, petBoltAge * 4)
             }
           }
 
@@ -547,16 +548,11 @@ export function EncounterStageCanvas({
             ctx.ellipse(enemyX + mLunge, floorY + 2, mw * 0.36, 8, 0, 0, Math.PI * 2)
             ctx.fill()
 
-            // Rarity aura
+            // Rarity aura (modern feathered ground seal)
             if (!isDead && (mon.rarity !== 'normal' || mon.def.boss)) {
-              ctx.save()
-              ctx.strokeStyle = mon.rarity === 'boss' || mon.def.boss ? (mSpec.auraColor || '#f5c441') : '#c77dff'
-              ctx.lineWidth = mon.rarity === 'boss' || mon.def.boss ? 2.4 : 2
-              ctx.globalAlpha = 0.45 + Math.sin(t * 5) * 0.2
-              ctx.beginPath()
-              ctx.ellipse(enemyX + mLunge, floorY + 1, mw * 0.46, 11, 0, 0, Math.PI * 2)
-              ctx.stroke()
-              ctx.restore()
+              const auraCol = mon.rarity === 'boss' || mon.def.boss ? (mSpec.auraColor || '#f5c441') : '#c77dff'
+              const auraPulse = 0.48 + Math.sin(t * 5) * 0.2
+              drawFeatheredShockwave(ctx, enemyX + mLunge, floorY + 1, mw * 0.48, 11.5, auraCol, '#ffffff', auraPulse, 1.8)
             }
 
             ctx.save()
@@ -623,18 +619,51 @@ export function EncounterStageCanvas({
             )
             const burstOriginX = enemyX - 6
             const burstOriginY = floorY - 38
-            ctx.save()
-            ctx.globalAlpha = Math.max(0, 1 - burstAge)
-            for (let i = 0; i < 12; i++) {
-              const angle = (i / 12) * Math.PI * 2 + (activeShake.id % 5) * 0.4
-              const dist = (10 + (i % 3) * 8) * burstAge * (0.8 + activeShake.intensity * 0.6)
-              const px = Math.round(burstOriginX + Math.cos(angle) * dist)
-              const py = Math.round(burstOriginY + Math.sin(angle) * dist * 0.75)
-              ctx.fillStyle = activeShake.isCrit ? (i % 2 === 0 ? '#ffd60a' : '#ffffff') : (i % 2 === 0 ? '#ff9f1c' : '#ffffff')
-              const size = activeShake.isCrit && i % 3 === 0 ? 4 : 3
-              ctx.fillRect(px, py, size, size)
+            const burstAlpha = Math.max(0, 1 - burstAge)
+            const burstColor = activeShake.isCrit ? '#ffd60a' : '#ff9f1c'
+            const sparkCount = activeShake.isCrit ? 14 : 10
+            const shockR = 10 + burstAge * (activeShake.isCrit ? 42 : 30) * (0.85 + activeShake.intensity * 0.4)
+
+            drawFeatheredShockwave(
+              ctx,
+              burstOriginX,
+              burstOriginY,
+              shockR,
+              shockR * 0.78,
+              burstColor,
+              '#ffffff',
+              burstAlpha * 0.85,
+              activeShake.isCrit ? 3.2 : 2.2,
+            )
+            drawOpticalFlare(
+              ctx,
+              burstOriginX,
+              burstOriginY,
+              (activeShake.isCrit ? 22 : 14) * (1 - burstAge * 0.45),
+              burstColor,
+              '#ffffff',
+              burstAlpha * 0.95,
+              burstAge * 1.8,
+            )
+
+            for (let i = 0; i < sparkCount; i++) {
+              const angle = (i / sparkCount) * Math.PI * 2 + (activeShake.id % 5) * 0.4
+              const dist = (10 + (i % 3) * 9) * burstAge * (0.85 + activeShake.intensity * 0.65)
+              const px = burstOriginX + Math.cos(angle) * dist
+              const py = burstOriginY + Math.sin(angle) * dist * 0.78
+              const sColor = i % 2 === 0 ? burstColor : rgba('#ffffff', 0.95)
+              drawVelocitySpark(
+                ctx,
+                px,
+                py,
+                angle,
+                (activeShake.isCrit ? 15 : 10) * (1 - burstAge * 0.35),
+                activeShake.isCrit && i % 3 === 0 ? 2.4 : 1.7,
+                sColor,
+                '#ffffff',
+                burstAlpha,
+              )
             }
-            ctx.restore()
 
             if (shake.flashAlpha > 0) {
               ctx.save()

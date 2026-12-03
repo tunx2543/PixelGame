@@ -10,6 +10,7 @@ import {
 import { preloadHeroSheet, subscribeSpriteSheetLoad } from '@/lib/game/sprite-sheets'
 import { drawResolvedDrawable, jobHumanColors, resolveHumanDrawable, resolveMonsterDrawable } from '@/lib/game/sprites'
 import { drawRebirthAura, drawStageSkillEffect } from '@/lib/game/vfx-canvas'
+import { drawAdditiveGlow, rgba } from '@/lib/game/vfx-textures'
 import { getSkillVfxSpec, resolveRebirthAuraSpec } from '@/lib/game/vfx-specs'
 
 export interface SkillVfxPreviewProps {
@@ -109,28 +110,45 @@ export function SkillVfxPreview({
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = 'medium'
 
-      // Dark astral dojo background
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, h)
-      bgGrad.addColorStop(0, '#0a0d1c')
-      bgGrad.addColorStop(0.68, '#131a33')
-      bgGrad.addColorStop(1, '#1a2038')
-      ctx.fillStyle = bgGrad
-      ctx.fillRect(0, 0, w, h)
-
-      // Subtle arena horizon & stone floor grid
-      ctx.fillStyle = '#1f2847'
-      ctx.fillRect(0, floorY - 8, w, 1)
-      ctx.fillStyle = '#161c34'
-      ctx.fillRect(0, floorY - 7, w, h - floorY + 7)
-      ctx.fillStyle = 'rgba(201, 153, 63, 0.14)'
-      for (let gx = 16; gx < w; gx += 32) {
-        ctx.fillRect(gx, floorY - 7, 1, h - floorY + 7)
-      }
-
       const vfxSpec = activeSkill
         ? getSkillVfxSpec(activeSkill.id, activeSkill.color, activeSkill.kind, weapon)
         : null
       const profile = getClassCombatVfxProfile(canonicalJobId)
+
+      // Dark astral dojo background with atmospheric class-tinted backdrop glow
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h)
+      bgGrad.addColorStop(0, '#070a17')
+      bgGrad.addColorStop(0.65, '#111731')
+      bgGrad.addColorStop(1, '#181f38')
+      ctx.fillStyle = bgGrad
+      ctx.fillRect(0, 0, w, h)
+
+      const accentHex = vfxSpec?.primaryColor ?? profile.palette.primary
+      drawAdditiveGlow(ctx, w * 0.5, floorY - 22, w * 0.38, accentHex, accentHex, 0.16)
+
+      // Sleek reflective arena horizon & floor sheen
+      const floorGrad = ctx.createLinearGradient(0, floorY - 8, 0, h)
+      floorGrad.addColorStop(0, '#1c2444')
+      floorGrad.addColorStop(1, '#0e1326')
+      ctx.fillStyle = floorGrad
+      ctx.fillRect(0, floorY - 8, w, h - floorY + 8)
+
+      const horizonGrad = ctx.createLinearGradient(0, floorY - 8, w, floorY - 8)
+      horizonGrad.addColorStop(0, 'rgba(201,153,63,0.05)')
+      horizonGrad.addColorStop(0.5, rgba(accentHex, 0.45))
+      horizonGrad.addColorStop(1, 'rgba(201,153,63,0.05)')
+      ctx.fillStyle = horizonGrad
+      ctx.fillRect(0, floorY - 8, w, 1.5)
+
+      ctx.strokeStyle = 'rgba(201, 153, 63, 0.11)'
+      ctx.lineWidth = 1
+      for (let gx = 16; gx < w; gx += 32) {
+        const tilt = (gx - w * 0.5) * 0.18
+        ctx.beginPath()
+        ctx.moveTo(gx, floorY - 7)
+        ctx.lineTo(gx + tilt, h)
+        ctx.stroke()
+      }
 
       // Shadows
       ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'

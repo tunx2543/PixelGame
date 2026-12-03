@@ -55,6 +55,13 @@ import {
   drawRebirthAura,
   drawSpiritAwakeningAura,
 } from './vfx-canvas'
+import {
+  drawAdditiveGlow,
+  drawFeatheredShockwave,
+  drawOpticalFlare,
+  drawVelocitySpark,
+  mixWithWhite,
+} from './vfx-textures'
 import { getMenuIconCanvas, type MenuIconId } from './menu-icons'
 import { computeWorldFloatTransform } from './floating-damage'
 import {
@@ -2377,27 +2384,32 @@ export function renderFastWorld(
       continue
     }
     ctx.save()
-    ctx.globalAlpha = alpha
-    ctx.strokeStyle = e.color
-    ctx.fillStyle = e.color
     if (e.type === 'slash') {
-      ctx.lineWidth = 2
-      ctx.beginPath()
       const a = e.angle ?? 0
-      ctx.arc(e.x, e.y, e.r * (0.6 + k * 0.4), a, a + Math.PI * 0.9)
+      const r = e.r * (0.62 + k * 0.38)
+      if (!disableGlow) ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = alpha * 0.45
+      ctx.strokeStyle = e.color
+      ctx.lineWidth = 4.5
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(e.x, e.y, r, a, a + Math.PI * 0.92)
+      ctx.stroke()
+      ctx.globalAlpha = alpha * 0.92
+      ctx.strokeStyle = mixWithWhite(e.color, 0.55)
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.arc(e.x, e.y, r, a + 0.1, a + Math.PI * 0.85)
       ctx.stroke()
     } else if (e.type === 'ring') {
-      ctx.lineWidth = 2.5
-      ctx.beginPath()
-      ctx.arc(e.x, e.y, e.r * (0.3 + k * 0.7), 0, Math.PI * 2)
-      ctx.stroke()
+      const rr = e.r * (0.3 + k * 0.7)
+      drawFeatheredShockwave(ctx, e.x, e.y, rr, rr * 0.72, e.color, '#ffffff', alpha, 2)
     } else if (e.type === 'burst') {
-      ctx.globalAlpha *= 0.45
-      ctx.beginPath()
-      ctx.arc(e.x, e.y, e.r * (0.4 + k * 0.6), 0, Math.PI * 2)
-      ctx.fill()
+      const rr = e.r * (0.38 + k * 0.62)
+      drawAdditiveGlow(ctx, e.x, e.y, rr, e.color, '#ffffff', alpha * 0.65, !disableGlow)
+      drawOpticalFlare(ctx, e.x, e.y, rr * 0.58, e.color, '#ffffff', alpha * 0.8, k * 2, !disableGlow)
     } else {
-      ctx.fillRect(Math.round(e.x - 2), Math.round(e.y - 2), 4, 4)
+      drawVelocitySpark(ctx, e.x, e.y, k * 3.1, 6, 1.4, e.color, '#ffffff', alpha * 0.9)
     }
     ctx.restore()
   }
@@ -2408,13 +2420,17 @@ export function renderFastWorld(
     const wx = game.worldBossWarning.originX
     const wy = game.worldBossWarning.originY - 6
     const outerR = 112 * wbWarn.ringRadiusMul
-    ctx.strokeStyle = wbWarn.borderColor
-    ctx.globalAlpha = Math.min(0.85, wbWarn.borderAlpha * 1.35)
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.ellipse(wx, wy, outerR, outerR * 0.42, 0, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.globalAlpha = 1
+    drawFeatheredShockwave(
+      ctx,
+      wx,
+      wy,
+      outerR,
+      outerR * 0.42,
+      wbWarn.borderColor,
+      '#ffffff',
+      Math.min(0.88, wbWarn.borderAlpha * 1.35),
+      2.2,
+    )
   }
 
   // 6) Screen-space Weather, Cached Biome Vignette, Day/Night, Cached Labels & Floating Numbers
@@ -2423,24 +2439,19 @@ export function renderFastWorld(
   if (!lowQuality && !reduceParticles) {
     if (map.theme === 'frost' || map.theme === 'snow' || map.theme === 'dream' || map.theme === 'isles') {
       const count = 12
-      ctx.fillStyle = map.theme === 'dream' || map.theme === 'isles' ? '#fbcfe8' : '#ffffff'
-      ctx.globalAlpha = 0.65
+      const col = map.theme === 'dream' || map.theme === 'isles' ? '#fbcfe8' : '#ffffff'
       for (let i = 0; i < count; i++) {
         const px = ((i * 151 + t * 18) % cw + cw) % cw
         const py = (t * (26 + (i % 4) * 8) + i * 83) % ch
-        ctx.fillRect(Math.round(px), Math.round(py), 3, 3)
+        drawAdditiveGlow(ctx, px, py, 2.8, col, '#ffffff', 0.55, !disableGlow)
       }
-      ctx.globalAlpha = 1
     } else if (map.theme === 'volcano' || map.theme === 'abyss' || map.theme === 'world') {
       const count = 10
-      ctx.fillStyle = '#fb923c'
-      ctx.globalAlpha = 0.55
       for (let i = 0; i < count; i++) {
         const px = ((i * 173 + t * 8) % cw + cw) % cw
         const py = ch - ((t * (28 + (i % 4) * 8) + i * 91) % ch)
-        ctx.fillRect(Math.round(px), Math.round(py), 3, 3)
+        drawVelocitySpark(ctx, px, py, -Math.PI * 0.48, 6, 1.3, '#fb923c', '#ffffff', 0.6)
       }
-      ctx.globalAlpha = 1
     }
   }
 

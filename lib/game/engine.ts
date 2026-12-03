@@ -10447,7 +10447,7 @@ export async function loadCloudGame(options?: {
             listUserCharacters(fbUser.uid),
           ]).then(([, records]) => records)
     )
-      const selected = chars.find((c) => c.id === activeCharacterSlot) ?? chars[0]
+      const selected = chars?.find((c) => c.id === activeCharacterSlot) ?? chars?.[0]
       if (selected) {
         activeCharacterSlot = selected.id
         const localSlotSave = readSave()

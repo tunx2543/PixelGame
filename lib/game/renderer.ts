@@ -45,6 +45,15 @@ import { TITLE_DEFS } from './rpg-systems'
 import { GATHERING_NODES, getWorldTimePhase, isRainbowNameColor, resolveAnimatedRainbowHex, sanitizeExtV2, sanitizeNameColor } from './extended-systems'
 import { globalCombatParticlePool, renderCombatParticlePool } from './combat-vfx-system'
 import { drawOverworldProjectile, drawOverworldSkillEffect, drawRebirthAura, drawSpiritAwakeningAura } from './vfx-canvas'
+import {
+  drawAdditiveGlow,
+  drawFeatheredShockwave,
+  drawOpticalFlare,
+  drawVelocitySpark,
+  drawVolumetricBeam,
+  mixWithWhite,
+  rgba,
+} from './vfx-textures'
 import { getMenuIconCanvas, type MenuIconId } from './menu-icons'
 import { computeWorldFloatTransform } from './floating-damage'
 import {
@@ -1814,45 +1823,53 @@ export function render(ctx: CanvasRenderingContext2D, cw: number, ch: number, dp
       continue
     }
     ctx.save()
-    ctx.globalAlpha = alpha
-    ctx.strokeStyle = e.color
-    ctx.fillStyle = e.color
     if (e.type === 'slash') {
-      ctx.lineWidth = 2
-      ctx.beginPath()
       const a = e.angle ?? 0
-      ctx.arc(e.x, e.y, e.r * (0.6 + k * 0.4), a, a + Math.PI * 0.9)
+      const r = e.r * (0.62 + k * 0.38)
+      if (!disableGlow) ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = alpha * 0.45
+      ctx.strokeStyle = e.color
+      ctx.lineWidth = 5
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(e.x, e.y, r, a, a + Math.PI * 0.92)
+      ctx.stroke()
+
+      ctx.globalAlpha = alpha * 0.95
+      ctx.strokeStyle = mixWithWhite(e.color, 0.55)
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.arc(e.x, e.y, r, a + 0.1, a + Math.PI * 0.85)
       ctx.stroke()
     } else if (e.type === 'ring') {
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.arc(e.x, e.y, e.r * (0.3 + k * 0.7), 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.globalAlpha *= 0.2
-      ctx.fill()
+      const rr = e.r * (0.3 + k * 0.7)
+      drawFeatheredShockwave(ctx, e.x, e.y, rr, rr * 0.72, e.color, '#ffffff', alpha, 2.2)
     } else if (e.type === 'burst') {
-      ctx.globalAlpha *= 0.45
-      ctx.beginPath()
-      ctx.arc(e.x, e.y, e.r * (0.4 + k * 0.6), 0, Math.PI * 2)
-      ctx.fill()
-      ctx.globalAlpha = Math.max(0, e.life / e.max)
+      const rr = e.r * (0.35 + k * 0.65)
+      drawAdditiveGlow(ctx, e.x, e.y, rr, e.color, '#ffffff', alpha * 0.7, !disableGlow)
+      drawOpticalFlare(ctx, e.x, e.y, rr * 0.65, e.color, '#ffffff', alpha * 0.85, k * 2, !disableGlow)
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2
-        ctx.fillRect(Math.round(e.x + Math.cos(a) * e.r * k), Math.round(e.y + Math.sin(a) * e.r * k), 2, 2)
+        const sx = e.x + Math.cos(a) * e.r * k
+        const sy = e.y + Math.sin(a) * e.r * k
+        drawVelocitySpark(ctx, sx, sy, a, 7 * (1 - k * 0.35), 1.3, e.color, '#ffffff', alpha)
       }
     } else if (e.type === 'spark') {
+      drawOpticalFlare(ctx, e.x, e.y, Math.max(4, e.r * 0.42), e.color, '#ffffff', alpha * 0.9, k * 2.5, !disableGlow)
       for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2
-        ctx.fillRect(Math.round(e.x + Math.cos(a) * e.r * k), Math.round(e.y + Math.sin(a) * e.r * k), 1, 1)
+        const a = (i / 6) * Math.PI * 2 + k * 0.6
+        const sx = e.x + Math.cos(a) * e.r * k
+        const sy = e.y + Math.sin(a) * e.r * k
+        drawVelocitySpark(ctx, sx, sy, a, 5.5, 1.0, e.color, '#ffffff', alpha * 0.9)
       }
     } else if (e.type === 'levelup') {
-      ctx.globalAlpha *= 0.35
-      ctx.fillRect(e.x - 8, e.y - 40 * (0.3 + k), 16, 40 * (0.3 + k))
-      ctx.globalAlpha = Math.max(0, e.life / e.max)
+      const beamH = 48 * (0.35 + k * 0.65)
+      drawVolumetricBeam(ctx, e.x, e.y - beamH, e.y, 11 * (1 - k * 0.35), e.color, '#ffffff', alpha * 0.9)
+      drawFeatheredShockwave(ctx, e.x, e.y, 18 * (0.4 + k * 0.7), 7 * (0.4 + k * 0.7), e.color, '#ffffff', alpha * 0.8, 2)
       for (let i = 0; i < 12; i++) {
-        const px = e.x + Math.sin(i * 2.3) * 12
-        const py = e.y - ((k * 50 + i * 7) % 50)
-        ctx.fillRect(Math.round(px), Math.round(py), 1, 2)
+        const px = e.x + Math.sin(i * 2.3 + k * 4) * 12
+        const py = e.y - ((k * 52 + i * 7) % 52)
+        drawVelocitySpark(ctx, px, py, -Math.PI / 2, 6, 1.1, e.color, '#ffffff', alpha * 0.9)
       }
     }
     ctx.restore()
@@ -1862,20 +1879,21 @@ export function render(ctx: CanvasRenderingContext2D, cw: number, ch: number, dp
 
   // World-space World Boss pre-attack telegraph ring centered on boss (1.5s before map-wide attack)
   if (wbWarn.active && game.worldBossWarning) {
-    ctx.save()
     const wx = game.worldBossWarning.originX
     const wy = game.worldBossWarning.originY - 6
     const outerR = 112 * wbWarn.ringRadiusMul
-    ctx.strokeStyle = wbWarn.borderColor
-    ctx.globalAlpha = Math.min(0.85, wbWarn.borderAlpha * 1.35)
-    ctx.lineWidth = 2.2
-    ctx.beginPath()
-    ctx.ellipse(wx, wy, outerR, outerR * 0.42, 0, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.globalAlpha = wbWarn.pulseAlpha
-    ctx.fillStyle = wbWarn.borderColor
-    ctx.fill()
-    ctx.restore()
+    drawAdditiveGlow(ctx, wx, wy, outerR * 0.65, wbWarn.borderColor, wbWarn.borderColor, wbWarn.pulseAlpha * 0.45, !disableGlow)
+    drawFeatheredShockwave(
+      ctx,
+      wx,
+      wy,
+      outerR,
+      outerR * 0.42,
+      wbWarn.borderColor,
+      '#ffffff',
+      Math.min(0.9, wbWarn.borderAlpha * 1.45),
+      2.4,
+    )
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -1900,38 +1918,46 @@ export function render(ctx: CanvasRenderingContext2D, cw: number, ch: number, dp
       if (map.theme === 'sky') {
         const px = ((i * 197 + t * (16 + (i % 4) * 5)) % (cw + 80)) - 40
         const py = ((i * 113 + Math.sin(t * 0.4 + i) * 10) % ch)
-        ctx.fillStyle = 'rgba(255,255,255,0.22)'
-        ctx.fillRect(Math.round(px), Math.round(py), Math.round(14 * dpr), Math.round(4 * dpr))
+        const wispW = 22 * dpr
+        const wispH = 5 * dpr
+        const wGrad = ctx.createRadialGradient(px, py, 0, px, py, wispW * 0.6)
+        wGrad.addColorStop(0, 'rgba(255,255,255,0.22)')
+        wGrad.addColorStop(1, 'rgba(255,255,255,0)')
+        ctx.fillStyle = wGrad
+        ctx.beginPath()
+        ctx.ellipse(px, py, wispW * 0.6, wispH * 0.6, 0, 0, Math.PI * 2)
+        ctx.fill()
       } else if (map.theme === 'volcano' || map.theme === 'abyss' || map.theme === 'world') {
         const px = ((i * 173 + Math.sin(t * 1.5 + i) * 20) % cw + cw) % cw
         const py = ch - ((t * (28 + (i % 5) * 8) + i * 91) % ch)
-        ctx.fillStyle = i % 2 ? '#ff7b00' : '#ffd166'
-        ctx.globalAlpha = 0.55
-        ctx.fillRect(Math.round(px), Math.round(py), Math.max(2, Math.round(1.5 * dpr)), Math.max(2, Math.round(1.5 * dpr)))
+        const col = i % 2 ? '#ff7b00' : '#ffd166'
+        drawVelocitySpark(ctx, px, py, -Math.PI * 0.48 + Math.sin(t * 2 + i) * 0.2, 6 * dpr, 1.3 * dpr, col, '#ffffff', 0.62)
       } else if (map.theme === 'frost' || map.theme === 'snow') {
         const px = ((i * 151 + t * 18 + Math.sin(t * 1.2 + i) * 16) % cw + cw) % cw
         const py = (t * (32 + (i % 4) * 10) + i * 83) % ch
-        ctx.fillStyle = i % 2 ? '#ffffff' : '#caf0f8'
-        ctx.globalAlpha = 0.72
-        ctx.fillRect(Math.round(px), Math.round(py), Math.max(2, Math.round(1.6 * dpr)), Math.max(2, Math.round(1.6 * dpr)))
+        const col = i % 2 ? '#ffffff' : '#caf0f8'
+        drawAdditiveGlow(ctx, px, py, (2.2 + (i % 3) * 0.7) * dpr, col, '#ffffff', 0.55, !disableGlow)
       } else if (map.theme === 'dream' || map.theme === 'isles') {
         const px = ((i * 163 + t * 22 + Math.sin(t + i) * 24) % cw + cw) % cw
         const py = (t * (20 + (i % 3) * 8) + i * 79) % ch
-        ctx.fillStyle = i % 2 ? '#ffb3c6' : '#ffe5ec'
-        ctx.globalAlpha = 0.8
-        ctx.fillRect(Math.round(px), Math.round(py), Math.max(2, Math.round(2 * dpr)), Math.max(2, Math.round(1.3 * dpr)))
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.rotate(t * 1.2 + i)
+        ctx.globalAlpha = 0.72
+        ctx.fillStyle = rgba(i % 2 ? '#ffb3c6' : '#ffe5ec', 0.85)
+        ctx.beginPath()
+        ctx.ellipse(0, 0, 2.8 * dpr, 1.5 * dpr, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
       } else if (map.theme === 'forest') {
         const px = ((i * 139 + Math.sin(t * 0.9 + i * 2) * 32) % cw + cw) % cw
         const py = ((i * 107 + Math.cos(t * 0.7 + i) * 26) % ch + ch) % ch
-        ctx.fillStyle = i % 2 ? '#d9ed92' : '#99e2b4'
-        ctx.globalAlpha = 0.35 + Math.sin(t * 3 + i) * 0.25
-        ctx.fillRect(Math.round(px), Math.round(py), Math.max(2, Math.round(1.5 * dpr)), Math.max(2, Math.round(1.5 * dpr)))
+        const fAlpha = 0.35 + Math.sin(t * 3 + i) * 0.25
+        drawAdditiveGlow(ctx, px, py, 3.2 * dpr, i % 2 ? '#d9ed92' : '#99e2b4', '#ffffff', fAlpha, !disableGlow)
       } else {
         const px = ((i * 149 + Math.cos(t * 0.8 + i) * 28) % cw + cw) % cw
         const py = ch - ((t * 18 + i * 89) % ch)
-        ctx.fillStyle = i % 2 ? '#72efdd' : '#c77dff'
-        ctx.globalAlpha = 0.55
-        ctx.fillRect(Math.round(px), Math.round(py), Math.max(2, Math.round(1.5 * dpr)), Math.max(2, Math.round(1.5 * dpr)))
+        drawAdditiveGlow(ctx, px, py, 3.0 * dpr, i % 2 ? '#72efdd' : '#c77dff', '#ffffff', 0.52, !disableGlow)
       }
     }
     ctx.restore()

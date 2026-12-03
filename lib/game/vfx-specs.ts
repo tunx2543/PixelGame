@@ -458,7 +458,7 @@ const SKILL_VFX_TABLE: Record<string, Omit<SkillVfxSpec, 'skillId' | 'jobId' | '
     iconPath: '/assets/skills/kensei/1.png',
   },
   iaijutsu: {
-    style: 'iaijutsu_wave',
+    style: 'twin_slash',
     effectLabel: 'Cross Blade ฟันไขว้รูปตัว X แดงขาวพร้อมกลีบแสงชมพู',
     primaryColor: '#ef4444',
     secondaryColor: '#f9a8d4',
@@ -488,7 +488,7 @@ const SKILL_VFX_TABLE: Record<string, Omit<SkillVfxSpec, 'skillId' | 'jobId' | '
     iconPath: '/images/skills/whirl.png',
   },
   'quake-hammer': {
-    style: 'fist_shockwave',
+    style: 'meteor_strike',
     effectLabel: 'Earthbreaker ทุบพื้นแยกปฐพีคลื่นแมกมาส้มทอง',
     primaryColor: '#dc2626',
     secondaryColor: '#fbbf24',
@@ -502,7 +502,7 @@ const SKILL_VFX_TABLE: Record<string, Omit<SkillVfxSpec, 'skillId' | 'jobId' | '
     iconPath: '/images/skills/thunderstorm.png',
   },
   'titan-combo': {
-    style: 'fist_shockwave',
+    style: 'heavy_cleave',
     effectLabel: 'คอมโบหมัดไททันปะทุคลื่นไฟส้มแดง',
     primaryColor: '#f97316',
     secondaryColor: '#dc2626',
@@ -532,7 +532,7 @@ const SKILL_VFX_TABLE: Record<string, Omit<SkillVfxSpec, 'skillId' | 'jobId' | '
     iconPath: '/assets/skills/wicked_necromancer/3.png',
   },
   'abyss-requiem': {
-    style: 'shadow_skull_mist',
+    style: 'shadow_vortex',
     effectLabel: "Reaper's Domain ฝูงวิญญาณมืดและเงาปีศาจโจมตีรอบอาณาเขต",
     primaryColor: '#9333ea',
     secondaryColor: '#1e3a8a',
@@ -578,7 +578,7 @@ const SKILL_VFX_TABLE: Record<string, Omit<SkillVfxSpec, 'skillId' | 'jobId' | '
     iconPath: '/assets/skills/sinister/1.png',
   },
   'reaper-ambush': {
-    style: 'demon_pentagram',
+    style: 'shadow_backstab',
     effectLabel: 'Abyss Burst ระเบิดพลังอสูรสีแดงทมิฬ',
     primaryColor: '#9f1239',
     secondaryColor: '#fda4af',
@@ -675,7 +675,7 @@ const SKILL_VFX_TABLE: Record<string, Omit<SkillVfxSpec, 'skillId' | 'jobId' | '
     iconPath: '/images/skills/shadow.png',
   },
   'venom-overload': {
-    style: 'venom_fang_strike',
+    style: 'shadow_skull_mist',
     effectLabel: 'หมอกพิษคลั่งระเบิดละอองเขียว-ม่วง',
     primaryColor: '#22c55e',
     secondaryColor: '#9333ea',
@@ -828,29 +828,35 @@ export function getBasicAttackVfxSpec(jobId: string): SkillVfxSpec {
   const canonicalJob = normalizeJobId(jobId)
   const profile = getClassCombatVfxProfile(canonicalJob)
   const basicStyle: SkillVfxStyle =
-    canonicalJob === 'mage'
-      ? 'fire_comet'
-      : canonicalJob === 'archer'
-        ? 'arrow_barrage'
-        : canonicalJob === 'cleric'
-          ? 'holy_lance'
-          : canonicalJob === 'thief'
-            ? 'twin_slash'
-            : canonicalJob === 'kensei'
-              ? 'iaijutsu_wave'
-              : canonicalJob === 'iron_fist'
-                ? 'fist_shockwave'
-                : canonicalJob === 'wicked_necromancer'
-                  ? 'shadow_skull_mist'
-                  : canonicalJob === 'sinister'
-                    ? 'twin_slash'
-                    : canonicalJob === 'templar'
-                      ? 'aegis_shield_slam'
-                      : canonicalJob === 'nekobaku'
-                        ? 'alchemy_flask_burst'
-                        : canonicalJob === 'mamushi'
-                          ? 'venom_fang_strike'
-                          : 'heavy_cleave'
+    canonicalJob === 'swordsman'
+      ? 'holy_cleave'
+      : canonicalJob === 'mage'
+        ? 'fire_comet'
+        : canonicalJob === 'archer'
+          ? 'arrow_barrage'
+          : canonicalJob === 'cleric'
+            ? 'holy_lance'
+            : canonicalJob === 'merchant'
+              ? 'coin_rain'
+              : canonicalJob === 'thief'
+                ? 'twin_slash'
+                : canonicalJob === 'kensei'
+                  ? 'iaijutsu_wave'
+                  : canonicalJob === 'iron_fist'
+                    ? 'fist_shockwave'
+                    : canonicalJob === 'wicked_necromancer'
+                      ? 'shadow_skull_mist'
+                      : canonicalJob === 'the_king'
+                        ? 'holy_sword_beam'
+                        : canonicalJob === 'sinister'
+                          ? 'demon_pentagram'
+                          : canonicalJob === 'templar'
+                            ? 'aegis_shield_slam'
+                            : canonicalJob === 'nekobaku'
+                              ? 'alchemy_flask_burst'
+                              : canonicalJob === 'mamushi'
+                                ? 'venom_fang_strike'
+                                : 'heavy_cleave'
 
   return {
     skillId: `basic:${canonicalJob}`,

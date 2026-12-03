@@ -105,7 +105,7 @@ function sheetCanvas(jobId: JobId): HTMLCanvasElement {
   const job = JOBS[jobId]
   const colors = jobHumanColors(jobId, job.colors, false)
   ANIMATIONS.forEach((animation, animationIndex) => {
-    const count = model.animationFrames[animation.name] ?? animation.fallback
+    const count = (model.animationFrames as Record<string, number | undefined>)[animation.name] ?? animation.fallback
     DIRECTIONS.forEach((direction, directionIndex) => {
       const row = animationIndex * DIRECTIONS.length + directionIndex
       for (let frame = 0; frame < count; frame++) {
