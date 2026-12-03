@@ -1,129 +1,245 @@
 {
-  "title": "Pixel Quest — 15 Class Runtime Registry",
-  "version": 1,
+  "title": "Pixel Quest — 15 Class Sprite Sheet & Runtime Registry",
+  "version": 2,
   "selectorRoute": "/class-selector",
-  "rendering": "Existing SpriteModelCanvas + JOB_MODEL_SPECS",
-  "artReference": "Latest 15-class reference image supplied in ChatGPT conversation; raster files are not yet committed to this repository.",
+  "spriteSheetsRoute": "/sprite-sheets",
+  "rendering": "Bundled PNG Sprite Sheets + SpriteModelCanvas + JOB_MODEL_SPECS",
+  "sheetFormat": {
+    "frameWidth": 144,
+    "frameHeight": 144,
+    "cols": 6,
+    "rows": 32,
+    "directions": [
+      "down",
+      "up",
+      "left",
+      "right"
+    ],
+    "animations": [
+      {
+        "name": "idle",
+        "frames": 4,
+        "fps": 5
+      },
+      {
+        "name": "walk",
+        "frames": 6,
+        "fps": 10
+      },
+      {
+        "name": "run",
+        "frames": 6,
+        "fps": 14
+      },
+      {
+        "name": "attack",
+        "frames": 5,
+        "fps": 14
+      },
+      {
+        "name": "skill",
+        "frames": 6,
+        "fps": 12
+      },
+      {
+        "name": "hit",
+        "frames": 3,
+        "fps": 12
+      },
+      {
+        "name": "death",
+        "frames": 5,
+        "fps": 8
+      },
+      {
+        "name": "victory",
+        "frames": 5,
+        "fps": 10
+      }
+    ]
+  },
   "classes": [
     {
       "order": 1,
       "name": "Wayfarer",
       "id": "novice",
-      "thai": "ผู้เดินทาง",
+      "slug": "wayfarer",
+      "thai": "ผู้ฝึกหัด",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/wayfarer-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/wayfarer-portrait.png",
+      "hdSheetPath": "/assets/heroes/wayfarer/sheet.png",
+      "hdPortraitPath": "/assets/heroes/wayfarer/portrait.png"
     },
     {
       "order": 2,
       "name": "Vanguard",
       "id": "swordsman",
-      "thai": "นักรบแนวหน้า",
+      "slug": "vanguard",
+      "thai": "นักดาบ",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/vanguard-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/vanguard-portrait.png"
     },
     {
       "order": 3,
       "name": "Arcanist",
       "id": "mage",
+      "slug": "arcanist",
       "thai": "นักเวท",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/arcanist-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/arcanist-portrait.png"
     },
     {
       "order": 4,
       "name": "Windstalker",
       "id": "archer",
-      "thai": "นักล่าสายลม",
+      "slug": "windstalker",
+      "thai": "นักธนู",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/windstalker-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/windstalker-portrait.png"
     },
     {
       "order": 5,
       "name": "Luminary",
       "id": "cleric",
-      "thai": "นักบวชแสง",
+      "slug": "luminary",
+      "thai": "นักบวช",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/luminary-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/luminary-portrait.png"
     },
     {
       "order": 6,
       "name": "Goldweaver",
       "id": "merchant",
+      "slug": "goldweaver",
       "thai": "พ่อค้า",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/goldweaver-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/goldweaver-portrait.png"
     },
     {
       "order": 7,
       "name": "Nightveil",
       "id": "thief",
-      "thai": "นักลอบเร้น",
+      "slug": "nightveil",
+      "thai": "โจร",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/nightveil-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/nightveil-portrait.png"
     },
     {
       "order": 8,
       "name": "Shinkage",
       "id": "kensei",
-      "thai": "เคนเซย์",
+      "slug": "shinkage",
+      "thai": "ปรมาจารย์ดาบเงา",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/shinkage-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/shinkage-portrait.png"
     },
     {
       "order": 9,
       "name": "Titanfist",
       "id": "iron_fist",
-      "thai": "หมัดเหล็ก",
+      "slug": "titanfist",
+      "thai": "จอมหมัดทลายปฐพี",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/titanfist-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/titanfist-portrait.png"
     },
     {
       "order": 10,
       "name": "Grimcaller",
       "id": "wicked_necromancer",
-      "thai": "เนโครแมนเซอร์",
+      "slug": "grimcaller",
+      "thai": "จอมเวทคำสาปอเวจี",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/grimcaller-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/grimcaller-portrait.png"
     },
     {
       "order": 11,
       "name": "High Sovereign",
       "id": "the_king",
-      "thai": "ราชัน",
+      "slug": "high_sovereign",
+      "thai": "จอมราชันย์แห่งความมั่งคั่ง",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/high_sovereign-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/high_sovereign-portrait.png"
     },
     {
       "order": 12,
       "name": "Dreadfang",
       "id": "sinister",
-      "thai": "นักฆ่าเงา",
+      "slug": "dreadfang",
+      "thai": "เพชฌฆาตเงาโลหิต",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/dreadfang-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/dreadfang-portrait.png"
     },
     {
       "order": 13,
       "name": "Aegis Knight",
       "id": "templar",
-      "thai": "อัศวินพิทักษ์",
+      "slug": "aegis_knight",
+      "thai": "อัศวินโล่ศักดิ์สิทธิ์",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/aegis_knight-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/aegis_knight-portrait.png"
     },
     {
       "order": 14,
       "name": "Pawchemist",
       "id": "nekobaku",
-      "thai": "นักปรุงยา",
+      "slug": "pawchemist",
+      "thai": "นักเล่นแร่ระเบิดหูแมว",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/pawchemist-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/pawchemist-portrait.png"
     },
     {
       "order": 15,
       "name": "Venomblade",
       "id": "mamushi",
-      "thai": "นักดาบพิษ",
+      "slug": "venomblade",
+      "thai": "นินจาเขี้ยวพิษ",
+      "bespokeHeroPixelArt": true,
       "modelSpecPresent": true,
-      "sourceSpriteSheetCommitted": false
+      "sourceSpriteSheetCommitted": true,
+      "sheetPath": "/assets/characters/pixel-quest-15/sheets/venomblade-sheet.png",
+      "portraitPath": "/assets/characters/pixel-quest-15/portraits/venomblade-portrait.png"
     }
   ]
 }

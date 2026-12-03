@@ -161,7 +161,7 @@ export const WAYFARER_HD_SHEET_SPEC: SpriteSheetSpec = {
   worldHeight: 45,
   footPadFrac: WAYFARER_HD_FOOT_PAD_FRAC,
   previewScaleBoost: 1.22,
-  portraitCrop: { sx: 68, sy: 92, sw: 120, sh: 112 },
+  portraitCrop: { sx: 68, sy: 64, sw: 120, sh: 112 },
   actions: {
     idle_down: { row: 0, frames: 4, baseFacing: 'front' },
     walk_down: { row: 1, frames: 4, baseFacing: 'front' },
@@ -428,7 +428,7 @@ export interface SheetFrameDrawSpec {
   portraitCrop?: SpriteSheetPortraitCrop
 }
 
-export const HERO_ASSET_REVISION = 'hd15-wayfarer-v3'
+export const HERO_ASSET_REVISION = 'hd15-wayfarer-v4'
 export const HERO_CACHE_VERSION_KEY = 'pixel-quest-hero-asset-version'
 
 export function withHeroAssetRevision(url: string): string {
@@ -514,11 +514,11 @@ function resolveSheetSrc(sheetPath: string): string {
 function shouldSkipUnbundledSheetFetch(sheetPath: string): boolean {
   if (typeof window === 'undefined') return false
   if (!sheetPath.startsWith('/assets/hd/')) return false
-  // NPC sprite sheets are committed under public/assets/hd/npcs and are served
-  // by the same app. Always load these bundled assets; do not require the
-  // optional external-HD-sheets runtime flag (which otherwise forces the
-  // procedural placeholder NPC renderer).
+  // NPC & Pet sprite sheets are committed under public/assets/hd/{npcs,pets} and are
+  // served by the same app. Always load these bundled assets; do not require the
+  // optional external-HD-sheets runtime flag.
   if (sheetPath.startsWith('/assets/hd/npcs/')) return false
+  if (sheetPath.startsWith('/assets/hd/pets/')) return false
   return !(window as unknown as { __ENABLE_EXTERNAL_HD_SHEETS__?: boolean }).__ENABLE_EXTERNAL_HD_SHEETS__
 }
 
