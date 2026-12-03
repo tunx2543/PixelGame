@@ -313,6 +313,7 @@ export function MonsterEncounterArena() {
       if (cloudUid) {
         setGameAccountIdentity(cloudUid)
         let cloudSave: SaveData | null = null
+        let cloudReadFailed = false
         try {
           const chars = await listUserCharacters(cloudUid)
           const match = chars.find((c) => c.id === preferredSlot) ?? chars[0]
@@ -322,7 +323,7 @@ export function MonsterEncounterArena() {
             cloudSave = match.saveData
           }
         } catch {
-          // Fall back to local key below
+          cloudReadFailed = true
         }
         let localSave: SaveData | null = null
         if (typeof window !== 'undefined') {
@@ -335,6 +336,13 @@ export function MonsterEncounterArena() {
         }
         const resolved = pickNewerSave(cloudSave, localSave)
         resolvedSave = resolved.save
+        if (cloudReadFailed && !resolvedSave) {
+          if (active) {
+            setSyncNotice('โหลดเซฟจากคลาวด์ไม่สำเร็จ กรุณาลองใหม่ — ยังไม่ได้สร้างเซฟใหม่')
+            setPhase('LOADING')
+          }
+          return
+        }
         if (resolved.localIsNewer && resolved.save) {
           void persistEncounterSave(resolved.save, resolvedSlot, cloudUid).catch(() => undefined)
         }
