@@ -12,9 +12,7 @@ import {
 } from './models-2d'
 import {
   drawMountLevelAndSkinFx,
-  drawPetLevelAndStarFx,
   renderHdMountSprite,
-  renderHdPetSprite,
 } from './hd-characters'
 import {
   PIXEL_HERO_CANVAS_SIZE,
@@ -23,7 +21,6 @@ import {
   type FashionLoadoutInput,
 } from './pixel-hero-renderer'
 import { getMountVisualTier } from './mounts'
-import { getPetVisualTier } from './pet-follow'
 import { getCatalogMonsterAtlas, hasCatalogMonsterAtlas } from './catalog-sprites'
 import {
   drawSheetFrameSpec,
@@ -1894,8 +1891,8 @@ export function petSprite(
   action: SpriteAction = 'idle',
   frame = 0,
   attackFrameOverride?: number,
-  level = 1,
-  stars = 1,
+  _level = 1,
+  _stars = 1,
 ): HTMLCanvasElement {
   const normAction: SpriteAction =
     action === 'skill'
@@ -1910,33 +1907,31 @@ export function petSprite(
         ? Math.abs(frame) % 6
         : Math.abs(frame) % 4
   const spec = getPetModelSpec(petId)
-  const tier = getPetVisualTier(level, stars)
-  if (typeof document !== 'undefined') {
-    preloadPetSpriteSheet(spec.petId)
-  }
-  const frameSpec = typeof document !== 'undefined' ? getPetSheetFrameSpec(spec.petId, dir, normAction, f) : null
-  const sheetReadyFlag = frameSpec ? 's1' : 's0'
-  const key = `hd_pet2d|${spec.petId}|${dir}|${normAction}|${f}|t${tier}|${sheetReadyFlag}`
+  if (typeof document !== 'undefined') preloadPetSpriteSheet(spec.petId)
+  const frameSpec =
+    typeof document !== 'undefined'
+      ? getPetSheetFrameSpec(spec.petId, dir, normAction, f)
+      : null
+  const key = `pixelquest_pet_png|${spec.petId}|${dir}|${normAction}|${f}|${frameSpec ? 'ready' : 'loading'}`
   return cached(key, () => {
-    if (frameSpec && typeof document !== 'undefined') {
-      const c = document.createElement('canvas')
-      c.width = frameSpec.sw
-      c.height = frameSpec.sh
-      c.dataset.hdScale = String(frameSpec.hdScale)
+    const c = document.createElement('canvas')
+    c.width = frameSpec?.sw ?? 136
+    c.height = frameSpec?.sh ?? 136
+    c.dataset.hdScale = String(frameSpec?.hdScale ?? 2)
+    if (frameSpec) {
       c.dataset.sheetId = frameSpec.sheetId
       c.dataset.anchorX = String(frameSpec.anchorX)
       c.dataset.anchorY = String(frameSpec.anchorY)
       c.dataset.footPadFrac = String(frameSpec.footPadFrac ?? PET_FOOT_PAD_FRAC)
       const ctx = c.getContext('2d')
       if (ctx) {
-        ctx.imageSmoothingEnabled = true
-        ctx.imageSmoothingQuality = 'high'
+        ctx.imageSmoothingEnabled = false
         drawSheetFrameSpec(ctx, frameSpec, 0, 0, frameSpec.sw, frameSpec.sh)
-        drawPetLevelAndStarFx(ctx, frameSpec.sw, frameSpec.sh, spec, dir, normAction, f, level, stars)
-        return c
       }
     }
-    return renderHdPetSprite(spec, dir, normAction, f, level, stars)
+    // While the PNG is loading, return a transparent placeholder. Never draw a
+    // procedural pet model as a fallback.
+    return c
   })
 }
 
