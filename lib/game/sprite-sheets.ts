@@ -105,9 +105,27 @@ export const HERO_ANIMATION_DEFS = [
 
 const HERO_DIRS = ['down', 'up', 'left', 'right'] as const
 
+const PIXEL_QUEST_HERO_SLUGS: Record<HeroSheetId, string> = {
+  novice: 'wayfarer',
+  swordsman: 'vanguard',
+  mage: 'arcanist',
+  archer: 'windstalker',
+  cleric: 'luminary',
+  merchant: 'goldweaver',
+  thief: 'nightveil',
+  kensei: 'shinkage',
+  iron_fist: 'titanfist',
+  wicked_necromancer: 'grimcaller',
+  the_king: 'high_sovereign',
+  sinister: 'dreadfang',
+  templar: 'aegis_knight',
+  nekobaku: 'pawchemist',
+  mamushi: 'venomblade',
+}
+
 function makeHeroSheetSpec(id: HeroSheetId): SpriteSheetSpec {
-  const base = `/assets/hd/characters/${id}`
-  const individualFrames: string[] = []
+  const slug = PIXEL_QUEST_HERO_SLUGS[id]
+  const base = '/assets/characters/pixel-quest-15'
   const actions: Record<string, SpriteSheetActionSpec> = {}
   let rowIdx = 0
 
@@ -120,26 +138,24 @@ function makeHeroSheetSpec(id: HeroSheetId): SpriteSheetSpec {
         frames: anim.frames,
         baseFacing,
       }
-      for (let f = 0; f < anim.frames; f++) {
-        individualFrames.push(`${base}/${anim.name}/${dir}/${f}.png`)
-      }
       rowIdx += 1
     }
   }
 
   return {
     id,
-    sheetPath: `${base}/sheet.png`,
-    portraitPath: `${base}/portrait.png`,
-    frameWidth: HERO_FRAME_W,
-    frameHeight: HERO_FRAME_H,
+    sheetPath: `${base}/sheets/${slug}-sheet.png`,
+    portraitPath: `${base}/portraits/${slug}-portrait.png`,
+    frameWidth: 144,
+    frameHeight: 144,
     cols: 6,
-    rows: rowIdx, // 32 rows (8 anims x 4 dirs)
+    rows: rowIdx,
     anchorX: 0.5,
-    anchorY: HERO_ANCHOR_Y,
-    hdScale: 4,
+    anchorY: 0.93,
+    hdScale: 2,
+    worldHeight: 45,
+    footPadFrac: 0.07,
     actions,
-    individualFrames,
   }
 }
 
@@ -188,7 +204,7 @@ export const WAYFARER_HD_SHEET_SPEC: SpriteSheetSpec = {
 }
 
 export const HERO_SPRITE_SHEETS: Record<HeroSheetId, SpriteSheetSpec> = {
-  novice: WAYFARER_HD_SHEET_SPEC,
+  novice: makeHeroSheetSpec('novice'),
   swordsman: makeHeroSheetSpec('swordsman'),
   mage: makeHeroSheetSpec('mage'),
   archer: makeHeroSheetSpec('archer'),
@@ -396,12 +412,9 @@ export const JOB_TO_HERO_SHEET: Record<string, HeroSheetId> = {
 
 export function resolveHeroSheetSpec(jobId?: string | null): SpriteSheetSpec | null {
   if (!jobId) return null
-  const key = jobId.trim().toLowerCase().replace(/[\s-]+/g, '_')
+  const key = jobId.trim().toLowerCase().replace(/[\\s-]+/g, '_')
   const resolved = JOB_TO_HERO_SHEET[key]
-  if (resolved === 'novice') {
-    return WAYFARER_HD_SHEET_SPEC
-  }
-  return null
+  return resolved ? HERO_SPRITE_SHEETS[resolved] ?? null : null
 }
 
 export interface SheetFrameDrawSpec {
@@ -428,7 +441,7 @@ export interface SheetFrameDrawSpec {
   portraitCrop?: SpriteSheetPortraitCrop
 }
 
-export const HERO_ASSET_REVISION = 'hd15-wayfarer-v4'
+export const HERO_ASSET_REVISION = 'pixelquest-15-bundled-sheets-v1'
 export const HERO_CACHE_VERSION_KEY = 'pixel-quest-hero-asset-version'
 
 export function withHeroAssetRevision(url: string): string {
@@ -506,7 +519,7 @@ export function purgeStaleHeroClientCaches(force = false): boolean {
 }
 
 function resolveSheetSrc(sheetPath: string): string {
-  return sheetPath.startsWith('/assets/heroes/') || sheetPath.startsWith('/assets/hd/characters/')
+  return sheetPath.startsWith('/assets/heroes/') || sheetPath.startsWith('/assets/hd/characters/') || sheetPath.startsWith('/assets/characters/pixel-quest-15/')
     ? withHeroAssetRevision(sheetPath)
     : sheetPath
 }
@@ -555,7 +568,9 @@ export function preloadAllHeroSheets(): void {
   if (heroSheetsPreloaded || typeof Image === 'undefined') return
   purgeStaleHeroClientCaches()
   heroSheetsPreloaded = true
-  getSheetImage(WAYFARER_HD_SHEET_SPEC.sheetPath)
+  for (const spec of Object.values(HERO_SPRITE_SHEETS)) {
+    getSheetImage(spec.sheetPath)
+  }
 }
 
 export function preloadAllSpriteSheets(): void {
@@ -704,33 +719,21 @@ function resolveHeroRowAndCol(
   frame: number,
 ): { rowSpec: SpriteSheetActionSpec; col: number; flipX: boolean } {
   const normalizedAction =
-    action === 'follow' || action === 'run'
+    action === 'follow'
       ? 'walk'
       : action === 'hit' || action === 'death' || action === 'mount' || action === 'dismount'
         ? 'idle'
         : action
-  const dirKey = dir === 'down' ? 'down' : dir === 'up' ? 'up' : 'right'
+  // Every class sheet includes dedicated rows for all four directions; never mirror
+  // a left-facing frame over a right-facing one.
   const rowSpec =
-    spec.actions[`${normalizedAction}_${dirKey}`] ??
+    spec.actions[`${normalizedAction}_${dir}`] ??
     spec.actions[`${normalizedAction}_down`] ??
-    spec.actions[`idle_${dirKey}`] ??
+    spec.actions[`idle_${dir}`] ??
     spec.actions.idle_down
-  const flipX = dir === 'left' && rowSpec.baseFacing === 'right'
   const safeFrame = frame < 0 ? 0 : Math.floor(frame)
-  let col: number
-  if (normalizedAction === 'attack') {
-    const atkMap = [0, 1, 2, 2, 3]
-    col = atkMap[Math.min(atkMap.length - 1, safeFrame % atkMap.length)]
-  } else if (normalizedAction === 'skill') {
-    const skillMap = [0, 1, 1, 2, 2, 3]
-    col = skillMap[Math.min(skillMap.length - 1, safeFrame % skillMap.length)]
-  } else if (normalizedAction === 'victory') {
-    const vicMap = [0, 1, 0, 1, 0]
-    col = vicMap[Math.min(vicMap.length - 1, safeFrame % vicMap.length)]
-  } else {
-    col = safeFrame % rowSpec.frames
-  }
-  return { rowSpec, col, flipX }
+  const col = safeFrame % Math.max(1, rowSpec.frames)
+  return { rowSpec, col, flipX: false }
 }
 
 export function getHeroSheetFrameSpec(
