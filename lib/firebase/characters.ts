@@ -394,7 +394,9 @@ export async function syncPlayerDirectorySummary(
 
 export async function listUserCharacters(userId: string): Promise<CloudCharacterRecord[]> {
   const currentUser = auth.currentUser
-  if (!currentUser || currentUser.uid !== userId || !currentUser.emailVerified) return []
+  if (!currentUser || currentUser.uid !== userId || !currentUser.emailVerified) {
+    throw new Error('บัญชีผู้ใช้ยังไม่พร้อมสำหรับโหลดเซฟจากคลาวด์')
+  }
   const colPath = `users/${userId}/characters`
   try {
     const q = query(collection(db, 'users', userId, 'characters'), where('ownerId', '==', userId))
