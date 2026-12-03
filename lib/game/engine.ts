@@ -10430,15 +10430,23 @@ export async function deleteAccountCharacter(slotId: string): Promise<void> {
   }
 }
 
-export async function loadCloudGame() {
-  try {
-    const fbUser = firebaseAuth.currentUser
-    if (fbUser) {
-      setGameAccountIdentity(fbUser.uid)
-      const [_, chars] = await Promise.all([
-        ensureUserProfile(fbUser),
-        listUserCharacters(fbUser.uid),
-      ])
+export async function loadCloudGame(options?: {
+  skipProfileSync?: boolean
+  knownCharacters?: CloudCharacterRecord[]
+}) {
+  const fbUser = firebaseAuth.currentUser
+  if (fbUser) {
+    // The title screen has already completed the authoritative character query.
+    // Reuse it instead of repeating the same Firestore round-trip.
+    setGameAccountIdentity(fbUser.uid)
+    const chars = options?.knownCharacters ?? (
+      options?.skipProfileSync
+        ? await listUserCharacters(fbUser.uid)
+        : await Promise.all([
+            ensureUserProfile(fbUser),
+            listUserCharacters(fbUser.uid),
+          ]).then(([, records]) => records)
+    )
       const selected = chars.find((c) => c.id === activeCharacterSlot) ?? chars[0]
       if (selected) {
         activeCharacterSlot = selected.id
@@ -10465,11 +10473,11 @@ export async function loadCloudGame() {
         return legacy
       }
       return null
-    }
-  } catch {
-    // Fall back to local save if Firestore query fails.
   }
 
+  // For a signed-in account, a cloud read failure must remain an error. Returning
+  // a local/empty save here made the title screen interpret a failed read as a
+  // genuinely new account and show character creation again.
   setGameAccountIdentity(null)
   return readSave()
 }
