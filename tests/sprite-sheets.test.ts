@@ -122,22 +122,28 @@ function assertValidSheetSpec(spec: SpriteSheetSpec) {
 }
 
 describe('HD Transparent Sprite Sheets & Anchors', () => {
-  it('provides real RGBA transparent PNG sprite sheets and 4-dir + attack + skill frames for all 5 hero classes', () => {
+  it('provides real RGBA transparent PNG sprite sheets with all animations and four directions for all 15 Pixel Quest classes', () => {
     const heroIds = Object.keys(HERO_SPRITE_SHEETS) as Array<keyof typeof HERO_SPRITE_SHEETS>
-    assert.deepEqual(heroIds.sort(), ['archer', 'priest', 'rogue', 'warrior', 'wizard'])
+    assert.deepEqual(heroIds.sort(), [
+      'archer', 'cleric', 'iron_fist', 'kensei', 'mage', 'mamushi', 'merchant',
+      'nekobaku', 'novice', 'sinister', 'swordsman', 'templar', 'the_king',
+      'thief', 'wicked_necromancer',
+    ])
 
     for (const id of heroIds) {
       const spec = HERO_SPRITE_SHEETS[id]
       assertValidSheetSpec(spec)
-      for (const reqAction of ['walk_down', 'walk_left', 'walk_right', 'walk_up', 'attack', 'skill']) {
-        assert.ok(spec.actions[reqAction], `Hero ${id} missing required action ${reqAction}`)
-        assert.equal(spec.actions[reqAction].frames, 4)
+      for (const anim of ['idle', 'walk', 'run', 'attack', 'skill', 'hit', 'death', 'victory']) {
+        for (const dir of ['down', 'up', 'left', 'right']) {
+          const action = spec.actions[`${anim}_${dir}`]
+          assert.ok(action, `Hero ${id} missing ${anim}_${dir}`)
+          assert.ok(action.frames >= 3 && action.frames <= 6)
+        }
       }
-      assert.equal(spec.individualFrames?.length, 24)
-      for (const fPath of spec.individualFrames ?? []) {
-        const fullPath = path.join(process.cwd(), 'public', fPath.replace(/^\//, ''))
-        assert.equal(fs.existsSync(fullPath), true, `Missing individual frame PNG: ${fPath}`)
-      }
+      assert.equal(spec.frameWidth, 144)
+      assert.equal(spec.frameHeight, 144)
+      assert.equal(spec.cols, 6)
+      assert.equal(spec.rows, 32)
     }
   })
 
