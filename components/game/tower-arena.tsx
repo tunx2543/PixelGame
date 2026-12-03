@@ -350,6 +350,7 @@ export function TowerArena() {
       if (cloudUid) {
         setGameAccountIdentity(cloudUid)
         let cloudSave: SaveData | null = null
+        let cloudReadFailed = false
         try {
           const chars = await listUserCharacters(cloudUid)
           const match = chars.find((c) => c.id === preferredSlot) ?? chars[0]
@@ -359,7 +360,7 @@ export function TowerArena() {
             cloudSave = match.saveData
           }
         } catch {
-          // Fall back to localStorage
+          cloudReadFailed = true
         }
         let localSave: SaveData | null = null
         if (typeof window !== 'undefined') {
@@ -372,7 +373,13 @@ export function TowerArena() {
         }
         const resolved = pickNewerSave(cloudSave, localSave)
         resolvedSave = resolved.save
-        if (resolved.localIsNewer && resolved.save) {
+        if (cloudReadFailed && !resolvedSave) {
+          if (active) setSyncNotice('โหลดเซฟคลาวด์ไม่สำเร็จ — ยังไม่สร้างตัวละครใหม่')
+          return
+        }
+        if (cloudReadFailed) {
+          if (active) setSyncNotice('ใช้เซฟในเครื่องชั่วคราว — รอเชื่อมต่อคลาวด์ก่อนซิงค์')
+        } else if (resolved.localIsNewer && resolved.save) {
           void persistEncounterSave(resolved.save, resolvedSlot, cloudUid).catch(() => undefined)
         }
       } else {
