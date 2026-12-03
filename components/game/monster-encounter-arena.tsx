@@ -336,14 +336,18 @@ export function MonsterEncounterArena() {
         }
         const resolved = pickNewerSave(cloudSave, localSave)
         resolvedSave = resolved.save
-        if (cloudReadFailed && !resolvedSave) {
-          if (active) {
-            setSyncNotice('โหลดเซฟจากคลาวด์ไม่สำเร็จ กรุณาลองใหม่ — ยังไม่ได้สร้างเซฟใหม่')
-            setPhase('LOADING')
+        if (cloudReadFailed) {
+          if (!resolvedSave) {
+            if (active) {
+              setSyncNotice('โหลดเซฟจากคลาวด์ไม่สำเร็จ กรุณาลองใหม่ — ยังไม่ได้สร้างเซฟใหม่')
+              setPhase('LOADING')
+            }
+            return
           }
-          return
-        }
-        if (resolved.localIsNewer && resolved.save) {
+          // A local copy may be shown while offline, but never push it over cloud
+          // until a successful server read confirms which copy is newer.
+          if (active) setSyncNotice('กำลังใช้เซฟในเครื่องชั่วคราว — ยังไม่ได้ซิงค์กับคลาวด์')
+        } else if (resolved.localIsNewer && resolved.save) {
           void persistEncounterSave(resolved.save, resolvedSlot, cloudUid).catch(() => undefined)
         }
       } else {
