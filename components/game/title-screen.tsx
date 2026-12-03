@@ -155,7 +155,10 @@ export function TitleScreen() {
 
     setIsLoadingSave(true)
     try {
-      await flushCloudSave()
+      // Do not block character selection on a queued background save. The local
+      // save remains available and is reconciled when the selected character loads;
+      // waiting here can stall the title screen during the diamond-save cooldown.
+      void flushCloudSave()
       const identity = await ensureUserProfile(currentUser)
       const list = currentUser.emailVerified
         ? await listAccountCharacters({ skipProfileSync: true })
