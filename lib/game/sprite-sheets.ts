@@ -412,7 +412,7 @@ export const JOB_TO_HERO_SHEET: Record<string, HeroSheetId> = {
 
 export function resolveHeroSheetSpec(jobId?: string | null): SpriteSheetSpec | null {
   if (!jobId) return null
-  const key = jobId.trim().toLowerCase().replace(/[\\s-]+/g, '_')
+  const key = jobId.trim().toLowerCase().replace(/[\s-]+/g, '_')
   const resolved = JOB_TO_HERO_SHEET[key]
   return resolved ? HERO_SPRITE_SHEETS[resolved] ?? null : null
 }
