@@ -1,4 +1,5 @@
 import { MAX_PET_LEVEL, MAX_PET_STARS } from './systems'
+import { resolveStableFacing } from './facing'
 
 export type PetDir = 'down' | 'up' | 'left' | 'right'
 export type PetAnimAction = 'idle' | 'walk' | 'run' | 'follow' | 'attack'
@@ -296,14 +297,11 @@ export function stepPetFollow(
 
   let nextDir = state.dir
   if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) {
-    nextDir =
-      Math.abs(dx) >= Math.abs(dy)
-        ? dx < 0
-          ? 'left'
-          : 'right'
-        : dy < 0
-          ? 'up'
-          : 'down'
+    nextDir = resolveStableFacing(dx, dy, state.dir, {
+      minDistance: 1.5,
+      axisHysteresis: 1.25,
+      oppositeFlipThreshold: 2.5,
+    })
   } else {
     nextDir = playerDir
   }

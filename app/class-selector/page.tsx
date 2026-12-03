@@ -73,6 +73,9 @@ export default function ClassSelectorPage() {
             <p className="mt-1 text-xs text-violet-100/55 sm:text-sm">15 อาชีพ · ภาพ Pixel art, โมเดล 2D เคลื่อนไหว และเอฟเฟคสกิล 2D ทันสมัย</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/models" className="inline-flex items-center gap-2 rounded-lg border border-violet-300/30 bg-violet-400/15 px-3 py-2 text-xs font-bold text-violet-100 transition hover:border-violet-300/60 hover:bg-violet-400/25">
+              <Sparkles className="size-3.5" aria-hidden /> คลังโมเดล 2D &amp; ทดสอบเดิน
+            </Link>
             <Link href="/sprite-sheets" className="inline-flex items-center gap-2 rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100 transition hover:border-amber-300/50 hover:bg-amber-300/15">
               <ArrowDownToLine className="size-3.5" aria-hidden /> ดาวน์โหลดสไปรต์ชีต
             </Link>
@@ -104,9 +107,20 @@ export default function ClassSelectorPage() {
                 aria-pressed={selected}
                 className={`group relative isolate min-w-0 overflow-hidden rounded-xl border text-left transition duration-200 hover:-translate-y-1 hover:shadow-[0_12px_34px_rgba(0,0,0,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${selected ? 'border-amber-300/90 shadow-[0_0_24px_rgba(251,191,36,0.2)]' : 'border-white/10 hover:border-white/30'}`}
               >
-                <div className="relative aspect-[4/5] overflow-hidden bg-[radial-gradient(ellipse_at_50%_48%,rgba(119,83,156,0.2),transparent_70%),linear-gradient(145deg,#292130,#17121e)]">
-                  <img src={artStyle === 'pixel' ? `/characters/pixel/${item.image}.png` : `/characters/${item.image}.png`} alt={`${item.name} — ${item.role}`} loading={index > 4 ? 'lazy' : 'eager'} className={`h-full w-full object-contain object-center p-1 transition duration-500 group-hover:scale-[1.04] ${artStyle === 'pixel' ? 'pixelated' : ''}`} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#120d19]/95 via-transparent to-transparent" />
+                <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_48%,rgba(119,83,156,0.2),transparent_70%),linear-gradient(145deg,#292130,#17121e)]">
+                  {artStyle === 'pixel' ? (
+                    <SpriteModelCanvas
+                      mode="job"
+                      id={item.id}
+                      action={selected ? action : 'idle'}
+                      dir={selected ? direction : 'down'}
+                      size={140}
+                      label={`${item.name} — โมเดล 2D ปัจจุบัน`}
+                    />
+                  ) : (
+                    <img src={`/characters/${item.image}.png`} alt={`${item.name} — ${item.role}`} loading={index > 4 ? 'lazy' : 'eager'} className="h-full w-full object-contain object-center p-1 transition duration-500 group-hover:scale-[1.04]" />
+                  )}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120d19]/95 via-transparent to-transparent" />
                   <span className="absolute left-2.5 top-2.5 rounded-md border border-white/15 bg-black/45 px-2 py-1 font-mono text-[10px] font-bold text-white/80 backdrop-blur">{String(index + 1).padStart(2, '0')}</span>
                   {selected && <span className="absolute right-2.5 top-2.5 rounded-md bg-amber-300 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-[#211506]">Selected</span>}
                   <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
@@ -138,11 +152,15 @@ export default function ClassSelectorPage() {
               <div className="relative flex min-h-[280px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_60%,rgba(131,84,177,0.18),transparent_68%),linear-gradient(145deg,#211a2b,#13111a)]">
                 <div className="absolute inset-x-8 bottom-8 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
                 {spotlightView === 'art' ? (
-                  <img
-                    src={`/characters/pixel/${role.image}.png`}
-                    alt={`ภาพ Pixel art เต็มตัวของ ${role.name}`}
-                    className="pixelated relative z-10 h-[260px] max-w-full object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.35)]"
-                  />
+                  artStyle === 'concept' ? (
+                    <img
+                      src={`/characters/${role.image}.png`}
+                      alt={`ภาพคอนเซปต์อาร์ตเต็มตัวของ ${role.name}`}
+                      className="relative z-10 h-[260px] max-w-full object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.35)]"
+                    />
+                  ) : (
+                    <SpriteModelCanvas mode="job" id={selectedClass} action="idle" dir={direction} size={220} label={`โมเดล 2D ปัจจุบันของ ${role.name} (${DIRECTIONS[direction]})`} />
+                  )
                 ) : spotlightView === 'animation' ? (
                   <SpriteModelCanvas mode="job" id={selectedClass} action={action} dir={direction} size={220} label={`${role.name} ${DIRECTIONS[direction]} sprite`} />
                 ) : (
@@ -161,14 +179,14 @@ export default function ClassSelectorPage() {
                   </div>
                 )}
                 <span className="absolute bottom-2 left-3 font-mono text-[9px] uppercase tracking-widest text-white/35">
-                  {spotlightView === 'art' ? 'Pixel art character' : spotlightView === 'animation' ? 'Animated pixel model' : 'Modern 2D combat VFX'}
+                  {spotlightView === 'art' ? (artStyle === 'concept' ? 'Concept art' : 'Active pixel model') : spotlightView === 'animation' ? 'Animated pixel model' : 'Modern 2D combat VFX'}
                 </span>
               </div>
               <div className="flex flex-col justify-center">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">{role.role}</p>
                 <p className="mt-2 text-sm leading-relaxed text-white/75">{job?.description}</p>
                 <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="รูปแบบภาพตัวละครที่เลือก">
-                  <button type="button" onClick={() => setSpotlightView('art')} aria-pressed={spotlightView === 'art'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'art' ? 'border-amber-300/50 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Pixel art</button>
+                  <button type="button" onClick={() => setSpotlightView('art')} aria-pressed={spotlightView === 'art'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'art' ? 'border-amber-300/50 bg-amber-300/15 text-amber-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Pixel model</button>
                   <button type="button" onClick={() => setSpotlightView('animation')} aria-pressed={spotlightView === 'animation'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'animation' ? 'border-violet-300/50 bg-violet-400/20 text-violet-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Animation</button>
                   <button type="button" onClick={() => { setSpotlightView('vfx'); setVfxNonce((v) => v + 1) }} aria-pressed={spotlightView === 'vfx'} className={`rounded-md border px-2.5 py-1.5 text-[10px] font-bold transition ${spotlightView === 'vfx' ? 'border-cyan-300/50 bg-cyan-400/20 text-cyan-100' : 'border-white/10 bg-white/5 text-white/55 hover:text-white'}`}>Skill VFX 2D</button>
                 </div>

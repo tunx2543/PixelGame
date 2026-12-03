@@ -222,3 +222,19 @@ test('equipping wearable fashion across all 10 slots visibly modifies the pixel 
     }
   }
 })
+
+test('walk and run cycles alternate legs symmetrically without lopsided stride bias', () => {
+  for (const action of ['walk', 'run'] as const) {
+    const frames = Array.from({ length: 6 }, (_, f) => resolveHeroPoseFrame(action, f, 'sword'))
+    // Half-cycles (0 vs 3, 1 vs 4, 2 vs 5) should mirror leg A and leg B symmetrically
+    for (let i = 0; i < 3; i++) {
+      const a = frames[i]
+      const b = frames[i + 3]
+      assert.equal(a.legAX, b.legBX, `${action} frame ${i} legAX should mirror frame ${i + 3} legBX`)
+      assert.equal(a.legBX, b.legAX, `${action} frame ${i} legBX should mirror frame ${i + 3} legAX`)
+      assert.equal(a.legALift, b.legBLift, `${action} frame ${i} legALift should mirror frame ${i + 3} legBLift`)
+      assert.equal(a.legBLift, b.legALift, `${action} frame ${i} legBLift should mirror frame ${i + 3} legALift`)
+    }
+  }
+})
+

@@ -28,6 +28,7 @@ import {
   type WingGachaCurrency,
 } from './wing-gacha'
 import type { Dir } from './sprites'
+import { resolveStableFacing } from './facing'
 import { GM_ACTIVE_SKILLS } from './gm-sprite'
 import { auth as firebaseAuth } from '@/lib/firebase/client'
 import {
@@ -3596,6 +3597,8 @@ export function claimServerGiftDropAction(drop: ServerGiftDropRecord): { ok: boo
 const dmgFormula = (atk: number, def: number) => (atk * atk) / (atk + def)
 
 function nearestMonster(range: number, fromX = player().x, fromY = player().y - 8) {
+  let locked: Monster | null = null
+  let lockedDist = Infinity
   let best: Monster | null = null
   let bd = Infinity
   for (const m of game.monsters) {
@@ -3603,19 +3606,44 @@ function nearestMonster(range: number, fromX = player().x, fromY = player().y - 
     const d = Math.hypot(m.x - fromX, m.y - 6 - fromY)
     const bodyRadius = m.isWorldBoss || m.defId === 'world_golem' ? 28 : 0
     const effectiveDist = Math.max(0, d - bodyRadius)
-    if (effectiveDist <= range && effectiveDist < bd) {
-      bd = effectiveDist
-      best = m
+    if (effectiveDist <= range) {
+      if (m.uid === game.targetMonsterUid) {
+        locked = m
+        lockedDist = effectiveDist
+      }
+      if (effectiveDist < bd) {
+        bd = effectiveDist
+        best = m
+      }
     }
+  }
+  if (locked && (locked === best || lockedDist <= bd + 24)) {
+    return locked
   }
   return best
 }
 
-function faceToward(x: number, y: number) {
+function hasActiveWalkSteering(): boolean {
+  if (game.blockingUi || game.panel === 'trade') return false
+  for (const k of game.keys) {
+    if (KEYMAP[k]) return true
+  }
+  if (Math.abs(game.virtualMove.x) > 0.05 || Math.abs(game.virtualMove.y) > 0.05) {
+    return true
+  }
+  return game.moveTarget?.kind === 'walk'
+}
+
+function faceToward(x: number, y: number, force = false) {
+  if (!force && hasActiveWalkSteering()) return
   const p = player()
   const dx = x - p.x
   const dy = y - p.y
-  game.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'
+  game.facing = resolveStableFacing(dx, dy, game.facing, {
+    minDistance: 2.5,
+    axisHysteresis: 1.28,
+    oppositeFlipThreshold: 4.5,
+  })
 }
 
 function damageMonster(m: Monster, mult: number, skillId?: string) {
@@ -4649,7 +4677,7 @@ export function interactWithNpc(npc: NpcDef, maxDist = 110): boolean {
   }
   game.keys.clear()
   game.attackHeld = false
-  faceToward(npcWorldX, npcWorldY)
+  faceToward(npcWorldX, npcWorldY, true)
   say('npc', npc.greeting, npc.name)
   openPanel(ROLE_PANEL[npc.role], { fromNpc: true })
   return true
@@ -10933,7 +10961,11 @@ export function update(dt: number) {
     moveEntity(map, p, (mx / len) * sp, (my / len) * sp)
     game.walkT += dt
     game.moveHoldT += dt
-    game.facing = Math.abs(mx) > Math.abs(my) ? (mx < 0 ? 'left' : 'right') : my < 0 ? 'up' : 'down'
+    game.facing = resolveStableFacing(mx, my, game.facing, {
+      minDistance: 0.05,
+      axisHysteresis: 1.25,
+      oppositeFlipThreshold: 0.08,
+    })
   } else if (!inputBlocked && game.moveTarget) {
     const mt = game.moveTarget
     if (mt.kind === 'monster' && mt.targetUid) {
@@ -10970,7 +11002,7 @@ export function update(dt: number) {
         const arrived = game.moveTarget
         game.moveTarget = null
         game.moveHoldT = 0
-        if (dist > 2) faceToward(arrived.x, arrived.y)
+        if (dist > 2) faceToward(arrived.x, arrived.y, true)
         if (arrived.kind === 'npc' && arrived.npcId) {
           const npc = map.npcs.find((n) => n.id === arrived.npcId)
           if (npc) interactWithNpc(npc, 64)
@@ -10986,15 +11018,26 @@ export function update(dt: number) {
         const prevX = p.x
         const prevY = p.y
         moveEntity(map, p, (dx / dist) * sp, (dy / dist) * sp)
-        if (Math.hypot(p.x - prevX, p.y - prevY) < 0.08 && dt > 0) {
-          if (dist > 2) faceToward(game.moveTarget.x, game.moveTarget.y)
+        const movedX = p.x - prevX
+        const movedY = p.y - prevY
+        if (Math.hypot(movedX, movedY) < 0.08 && dt > 0) {
+          if (dist > 2) faceToward(game.moveTarget.x, game.moveTarget.y, true)
           game.moveTarget = null
           game.moveHoldT = 0
         } else {
           game.moving = true
           game.walkT += dt
           game.moveHoldT += dt
-          game.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'
+          game.facing = resolveStableFacing(
+            Math.abs(movedX) > 0.02 || Math.abs(movedY) > 0.02 ? movedX : dx,
+            Math.abs(movedX) > 0.02 || Math.abs(movedY) > 0.02 ? movedY : dy,
+            game.facing,
+            {
+              minDistance: 0.12,
+              axisHysteresis: 1.25,
+              oppositeFlipThreshold: 0.35,
+            },
+          )
         }
       }
     }
@@ -11030,6 +11073,10 @@ export function update(dt: number) {
     const allowCombatHere = !map.safe || Boolean(game.invasion?.active && map.id === 'town')
     if (allowCombatHere) {
       const autoTarget = nearestMonster(420)
+      if (autoTarget && !game.targetMonsterUid) {
+        game.targetMonsterUid = autoTarget.uid
+        game.targetMonsterExpiresAt = game.time + 12
+      }
       if (!game.moving && autoTarget) {
         const dx = autoTarget.x - p.x
         const dy = autoTarget.y - 6 - p.y
@@ -11052,7 +11099,7 @@ export function update(dt: number) {
             game.walkT += dt
             faceToward(autoTarget.x, autoTarget.y)
           }
-        } else if (job.ranged && dist < 28 && dist > 1) {
+        } else if (job.ranged && dist < 24 && dist > 1) {
           const stepX = (-dx / dist) * sp * 0.85
           const stepY = (-dy / dist) * sp * 0.85
           const nextX = p.x + stepX
@@ -11061,6 +11108,7 @@ export function update(dt: number) {
             moveEntity(map, p, stepX, stepY)
             game.moving = true
             game.walkT += dt
+            faceToward(autoTarget.x, autoTarget.y)
           }
         }
       }
@@ -11131,11 +11179,11 @@ export function update(dt: number) {
       const launchY = game.petFollow.initialized ? game.petFollow.y - 8 : p.y - 10
       const adx = bestTarget.x - launchX
       const ady = bestTarget.y - launchY
-      if (Math.abs(adx) > Math.abs(ady)) {
-        game.petFollow.dir = adx < 0 ? 'left' : 'right'
-      } else {
-        game.petFollow.dir = ady < 0 ? 'up' : 'down'
-      }
+      game.petFollow.dir = resolveStableFacing(adx, ady, game.petFollow.dir, {
+        minDistance: 2,
+        axisHysteresis: 1.25,
+        oppositeFlipThreshold: 3,
+      })
       game.projectiles.push({
         x: launchX,
         y: launchY,

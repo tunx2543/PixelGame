@@ -259,12 +259,12 @@ export function resolveHeroPoseFrame(
   if (normalized === 'walk') {
     const f = safeF % 6
     const seq = [
-      { bob: 0, lean: 1, aX: -4, aL: 0, bX: 4, bL: 2, armA: 4, armB: -4, sway: -2 },
-      { bob: -2, lean: 1, aX: -2, aL: 3, bX: 2, bL: 0, armA: 2, armB: -2, sway: -3 },
-      { bob: 0, lean: 1, aX: 3, aL: 1, bX: -3, bL: 0, armA: -3, armB: 3, sway: -2 },
-      { bob: 0, lean: 1, aX: 4, aL: 0, bX: -4, bL: 2, armA: -4, armB: 4, sway: -1 },
-      { bob: -2, lean: 1, aX: 2, aL: 0, bX: -2, bL: 3, armA: -2, armB: 2, sway: -3 },
-      { bob: 0, lean: 1, aX: -3, aL: 1, bX: 3, bL: 0, armA: 3, armB: -3, sway: -2 },
+      { bob: 0, lean: 1, aX: 3, aL: 0, bX: -3, bL: 1, armA: -3, armB: 3, sway: -2 },
+      { bob: -1, lean: 1, aX: 0, aL: 0, bX: 0, bL: 3, armA: 0, armB: 0, sway: -3 },
+      { bob: -2, lean: 1, aX: -2, aL: 0, bX: 3, bL: 2, armA: 3, armB: -3, sway: -2 },
+      { bob: 0, lean: 1, aX: -3, aL: 1, bX: 3, bL: 0, armA: 3, armB: -3, sway: -1 },
+      { bob: -1, lean: 1, aX: 0, aL: 3, bX: 0, bL: 0, armA: 0, armB: 0, sway: -3 },
+      { bob: -2, lean: 1, aX: 3, aL: 2, bX: -2, bL: 0, armA: -3, armB: 3, sway: -2 },
     ][f]
     return {
       action: 'walk',
@@ -292,12 +292,12 @@ export function resolveHeroPoseFrame(
   if (normalized === 'run') {
     const f = safeF % 6
     const seq = [
-      { bob: -1, lean: 3, aX: -6, aL: 2, bX: 6, bL: 1, armA: 5, armB: -5, sway: -4 },
-      { bob: -3, lean: 3, aX: -2, aL: 4, bX: 3, bL: 0, armA: 3, armB: -3, sway: -5 },
-      { bob: 0, lean: 3, aX: 3, aL: 1, bX: -3, bL: 1, armA: -3, armB: 3, sway: -4 },
-      { bob: -1, lean: 3, aX: 6, aL: 1, bX: -6, bL: 2, armA: -5, armB: 5, sway: -5 },
-      { bob: -3, lean: 3, aX: 3, aL: 0, bX: -2, bL: 4, armA: -3, armB: 3, sway: -4 },
-      { bob: 0, lean: 3, aX: -3, aL: 1, bX: 3, bL: 1, armA: 3, armB: -3, sway: -4 },
+      { bob: -1, lean: 2, aX: 5, aL: 1, bX: -5, bL: 2, armA: -5, armB: 5, sway: -4 },
+      { bob: -3, lean: 2, aX: 1, aL: 0, bX: 0, bL: 4, armA: -1, armB: 1, sway: -5 },
+      { bob: -2, lean: 2, aX: -4, aL: 1, bX: 4, bL: 2, armA: 4, armB: -4, sway: -4 },
+      { bob: -1, lean: 2, aX: -5, aL: 2, bX: 5, bL: 1, armA: 5, armB: -5, sway: -5 },
+      { bob: -3, lean: 2, aX: 0, aL: 4, bX: 1, bL: 0, armA: 1, armB: -1, sway: -4 },
+      { bob: -2, lean: 2, aX: 4, aL: 2, bX: -4, bL: 1, armA: -4, armB: 4, sway: -4 },
     ][f]
     return {
       action: 'run',
@@ -1531,18 +1531,20 @@ function drawLegsAndBoots(
   }
 
   if (sideView) {
-    const backX = cx - 3 + pose.legAX
+    const stanceSpread = pose.action === 'walk' || pose.action === 'run' ? 0 : 2
+    const backX = cx - stanceSpread + pose.legAX
     const backY = footY - pose.legALift
-    const frontX = cx + 3 + pose.legBX
+    const frontX = cx + stanceSpread + pose.legBX
     const frontY = footY - pose.legBLift
 
     g.line(cx - 1, hipY, backX, backY - 6, pal.legsDark, isHakama ? 4 : 3)
     drawBoot(backX - 1, backY, 1)
 
     g.line(cx + 1, hipY, frontX, frontY - 6, pal.legs, isHakama ? 4 : 3)
-    g.rect(frontX - 1, hipY + 2, 3, 3, pal.legsHi)
-    if (isKnightGreaves) g.rect(frontX, hipY + 3, 2, 2, '#eab308')
-    if (isShadowCargo) g.px(frontX, hipY + 3, '#ef4444')
+    const thighMidX = Math.round((cx + 1 + frontX) * 0.5)
+    g.rect(thighMidX - 1, hipY + 2, 3, 3, pal.legsHi)
+    if (isKnightGreaves) g.rect(thighMidX, hipY + 3, 2, 2, '#eab308')
+    if (isShadowCargo) g.px(thighMidX, hipY + 3, '#ef4444')
     drawBoot(frontX - 1, frontY, 1)
     return
   }
@@ -2589,9 +2591,12 @@ export function buildHeroPixelFrame(opts: {
 
   // 5. Back Arm (side view)
   if (sideView) {
-    const baX = cx + 5 + Math.round(pose.armASwing * 0.5)
+    const isLocomotion = (pose.action === 'walk' || pose.action === 'run') && weapon !== 'bow' && jobId !== 'archer'
+    const baX = isLocomotion
+      ? cx + 1 + Math.round(pose.armASwing * 0.85)
+      : cx + 5 + Math.round(pose.armASwing * 0.5)
     const baY = torsoY + 8
-    g.line(cx + 2, torsoY + 3, baX, baY, pal.bodyDark, 3)
+    g.line(cx + 1, torsoY + 3, baX, baY, pal.bodyDark, 3)
     g.rect(baX, baY, 3, 3, pal.skinDark)
     if (weapon === 'bow' || jobId === 'archer') {
       weaponHandX = baX + 4

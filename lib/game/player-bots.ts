@@ -1,4 +1,5 @@
 import type { ChatChannel } from './mmo-systems'
+import { resolveStableFacing } from './facing'
 
 export type BotDir = 'down' | 'up' | 'left' | 'right'
 
@@ -332,11 +333,11 @@ export function setBotSpeechBubble(
 }
 
 function resolveFacing(dx: number, dy: number, fallback: BotDir): BotDir {
-  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return fallback
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return dx < 0 ? 'left' : 'right'
-  }
-  return dy < 0 ? 'up' : 'down'
+  return resolveStableFacing(dx, dy, fallback, {
+    minDistance: 0.05,
+    axisHysteresis: 1.25,
+    oppositeFlipThreshold: 2.5,
+  })
 }
 
 function pickRandom<T>(items: readonly T[]): T | null {
