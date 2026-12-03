@@ -55,6 +55,7 @@ export function TreasureChestScreen() {
       if (cloudUid) {
         setGameAccountIdentity(cloudUid)
         let cloudSave: SaveData | null = null
+        let cloudReadFailed = false
         try {
           const chars = await listUserCharacters(cloudUid)
           const match = chars.find((c) => c.id === preferredSlot) ?? chars[0]
@@ -64,7 +65,7 @@ export function TreasureChestScreen() {
             cloudSave = match.saveData
           }
         } catch {
-          // Fall back to local save
+          cloudReadFailed = true
         }
 
         let localSave: SaveData | null = null
@@ -77,6 +78,13 @@ export function TreasureChestScreen() {
           }
         }
         resolvedSave = pickNewerSave(cloudSave, localSave).save
+        if (cloudReadFailed && !resolvedSave) {
+          if (active) setSyncNotice('โหลดเซฟคลาวด์ไม่สำเร็จ — ยังไม่สร้างตัวละครใหม่')
+          return
+        }
+        if (cloudReadFailed && active) {
+          setSyncNotice('ใช้เซฟในเครื่องชั่วคราว — รอเชื่อมต่อคลาวด์ก่อนซิงค์')
+        }
       } else {
         setGameAccountIdentity(null)
         if (typeof window !== 'undefined') {
