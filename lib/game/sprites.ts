@@ -366,23 +366,13 @@ export function resolveHumanDrawable(
 ): ResolvedDrawable {
   const isPlayerHero = Boolean(colors.jobId && !colors.skeleton && !colors.goblinEars)
   if (isPlayerHero) {
-    const pixelHeroParams: PixelHeroRenderParams = {
-      colors,
-      dir,
-      frame,
-      weapon,
-      weaponColor,
-      attacking,
-      actionOverride,
-      attackFrameOverride,
-      fashion,
-      timeSec,
-    }
     const requestedAction: SpriteAction = attacking ? 'attack' : actionOverride ?? (frame > 0 ? 'walk' : 'idle')
     const hdSheetSpec = resolveHeroSheetSpec(colors.jobId)
-    const allowHdSheet = Boolean(hdSheetSpec && !hasBodyFashionOverride(fashion))
 
-    if (allowHdSheet && hdSheetSpec) {
+    // Player classes must use their committed PNG sprite sheets. Do not silently
+    // fall back to the procedural/vector mannequin when a sheet is still loading
+    // or a class alias is missing.
+    if (hdSheetSpec) {
       if (typeof document !== 'undefined') {
         preloadHeroSheet(colors.jobId)
         const sheetFrameIdx =
@@ -390,35 +380,23 @@ export function resolveHumanDrawable(
             ? (attackFrameOverride ?? frame)
             : frame
         const frameSpec = getHeroSheetFrameSpec(colors.jobId, dir, requestedAction, sheetFrameIdx)
-        if (frameSpec) {
-          return {
-            ...sheetSpecToResolvedDrawable(frameSpec),
-            pixelHeroParams,
-          }
-        }
-      } else {
-        return {
-          width: hdSheetSpec.frameWidth,
-          height: hdSheetSpec.frameHeight,
-          hdScale: hdSheetSpec.hdScale,
-          sheetId: hdSheetSpec.id,
-          pixelHeroParams,
-        }
+        if (frameSpec) return sheetSpecToResolvedDrawable(frameSpec)
+      }
+      return {
+        width: hdSheetSpec.frameWidth,
+        height: hdSheetSpec.frameHeight,
+        hdScale: hdSheetSpec.hdScale,
+        sheetId: hdSheetSpec.id,
       }
     }
 
-    if (typeof document !== 'undefined') {
-      const canvas = renderPixelHeroCanvas(pixelHeroParams)
-      return {
-        ...canvasToResolvedDrawable(canvas),
-        pixelHeroParams,
-      }
-    }
+    // Keep an empty, correctly-sized drawable rather than rendering a code-built
+    // character if an unknown class ID reaches the renderer.
     return {
-      width: PIXEL_HERO_CANVAS_SIZE,
-      height: PIXEL_HERO_CANVAS_SIZE,
-      hdScale: PIXEL_HERO_SCALE,
-      pixelHeroParams,
+      width: 144,
+      height: 144,
+      hdScale: 2,
+      sheetId: 'missing-hero-sprite',
     }
   }
   return canvasToResolvedDrawable(
