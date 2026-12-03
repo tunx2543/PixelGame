@@ -514,6 +514,11 @@ function resolveSheetSrc(sheetPath: string): string {
 function shouldSkipUnbundledSheetFetch(sheetPath: string): boolean {
   if (typeof window === 'undefined') return false
   if (!sheetPath.startsWith('/assets/hd/')) return false
+  // NPC sprite sheets are committed under public/assets/hd/npcs and are served
+  // by the same app. Always load these bundled assets; do not require the
+  // optional external-HD-sheets runtime flag (which otherwise forces the
+  // procedural placeholder NPC renderer).
+  if (sheetPath.startsWith('/assets/hd/npcs/')) return false
   return !(window as unknown as { __ENABLE_EXTERNAL_HD_SHEETS__?: boolean }).__ENABLE_EXTERNAL_HD_SHEETS__
 }
 
