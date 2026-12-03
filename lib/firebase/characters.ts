@@ -400,12 +400,10 @@ export async function listUserCharacters(userId: string): Promise<CloudCharacter
   const colPath = `users/${userId}/characters`
   try {
     const q = query(collection(db, 'users', userId, 'characters'), where('ownerId', '==', userId))
-    let snapshot
-    try {
-      snapshot = await getDocsFromServer(q)
-    } catch {
-      snapshot = await getDocs(q)
-    }
+    // Character selection must be based on an authoritative server read.
+    // Falling back to an empty IndexedDB cache makes an existing cloud character
+    // look like a brand-new account and exposes the "create character" flow.
+    const snapshot = await getDocsFromServer(q)
     const records: CloudCharacterRecord[] = []
     snapshot.forEach((docSnap) => {
       const d = docSnap.data()
